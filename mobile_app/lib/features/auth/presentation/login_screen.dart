@@ -1,7 +1,9 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:blablacar_ru/features/auth/presentation/sms_verification_screen.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
+import 'package:blablacar_ru/features/legal/presentation/terms_of_use_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -213,8 +215,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Text.rich(
                         TextSpan(
-                          children: const [
-                            TextSpan(
+                          children: [
+                            const TextSpan(
                               text: 'Продолжая, я соглашаюсь с ',
                               style: TextStyle(
                                 color: Color(0x7F0C0C0C),
@@ -225,14 +227,23 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             TextSpan(
                               text: 'условиями использования',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 color: Color(0xFF1EB74D),
                                 fontSize: 13,
                                 fontWeight: FontWeight.w400,
                                 height: 1.38,
                               ),
+                              recognizer: TapGestureRecognizer()
+                                ..onTap = () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const TermsOfUseScreen(),
+                                    ),
+                                  );
+                                },
                             ),
-                            TextSpan(
+                            const TextSpan(
                               text: ' и ',
                               style: TextStyle(
                                 color: Color(0x7F0C0C0C),
@@ -241,7 +252,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 height: 1.38,
                               ),
                             ),
-                            TextSpan(
+                            const TextSpan(
                               text: 'политикой конфиденциальности',
                               style: TextStyle(
                                 color: Color(0xFF1EB74D),
