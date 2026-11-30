@@ -6,7 +6,7 @@
 - [x] Create project structure on Drive `D:\Projects\БЛАБЛАКАР.РУ`.
 - [x] Initialize documentation (`docs/architecture.md`, `docs/progress.md`, `docs/notes.md`).
 - [x] Setup `.gitignore` and security rules.
-- [ ] Initialize Git repository locally.
+- [x] Initialize Git repository locally and link with GitHub remote: https://github.com/kealem777/blablacar-ru.
 - [ ] Propose and finalize Backend + Database stack (Supabase PostgreSQL + Node.js / Serverless).
 - [ ] Create Backend / Database migrations & mock seed data.
 - [ ] Create Flutter mobile application project with modular architecture.
