@@ -114,13 +114,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
                       const SizedBox(height: 48),
 
-                      // Phone Input Field matching Figma state 1, 2, and 3 (with entered number)
+                      // Phone Input Field matching Figma state 1, 2, 3, and 4 (unfocused with valid number)
                       Container(
                         height: 52,
                         decoration: BoxDecoration(
                           border: Border(
                             bottom: BorderSide(
-                              color: (_isFocused || _phoneController.text.isNotEmpty)
+                              color: _isFocused
                                   ? const Color(0xFF0C0C0C)
                                   : const Color(0xFFE4E5E6),
                               width: 1.0,
@@ -132,10 +132,12 @@ class _LoginScreenState extends State<LoginScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             if (_isFocused || _phoneController.text.isNotEmpty)
-                              const Text(
+                              Text(
                                 'Номер телефона',
                                 style: TextStyle(
-                                  color: Color(0xFF0C0C0C),
+                                  color: _isFocused
+                                      ? const Color(0xFF0C0C0C)
+                                      : const Color(0x7F0C0C0C),
                                   fontSize: 12,
                                   fontWeight: FontWeight.w400,
                                   height: 1.33,
