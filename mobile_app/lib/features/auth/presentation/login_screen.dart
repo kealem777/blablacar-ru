@@ -114,13 +114,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
                       const SizedBox(height: 48),
 
-                      // Phone Input Field matching Figma state 1 & state 2 (focused)
+                      // Phone Input Field matching Figma state 1, 2, and 3 (with entered number)
                       Container(
                         height: 52,
                         decoration: BoxDecoration(
                           border: Border(
                             bottom: BorderSide(
-                              color: _isFocused
+                              color: (_isFocused || _phoneController.text.isNotEmpty)
                                   ? const Color(0xFF0C0C0C)
                                   : const Color(0xFFE4E5E6),
                               width: 1.0,
@@ -138,7 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   color: Color(0xFF0C0C0C),
                                   fontSize: 12,
                                   fontWeight: FontWeight.w400,
-                                  height: 1.2,
+                                  height: 1.33,
                                 ),
                               ),
                             TextField(
@@ -146,10 +146,12 @@ class _LoginScreenState extends State<LoginScreen> {
                               focusNode: _phoneFocusNode,
                               keyboardType: TextInputType.phone,
                               cursorColor: const Color(0xFF0C0C0C),
+                              cursorHeight: 20,
                               style: const TextStyle(
                                 color: Color(0xFF0C0C0C),
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w400,
+                                height: 1.33,
                               ),
                               decoration: InputDecoration(
                                 hintText: (_isFocused || _phoneController.text.isNotEmpty)
@@ -159,6 +161,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   color: Color(0x7F0C0C0C),
                                   fontSize: 15,
                                   fontWeight: FontWeight.w400,
+                                  height: 1.33,
                                 ),
                                 border: InputBorder.none,
                                 isDense: true,
