@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
-import 'package:blablacar_ru/features/home/presentation/home_screen.dart';
+import 'package:blablacar_ru/features/auth/presentation/profile_loading_screen.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
   final String phoneNumber;
@@ -11,8 +11,8 @@ class ProfileSetupScreen extends StatefulWidget {
   const ProfileSetupScreen({
     super.key,
     required this.phoneNumber,
-    required this.selectedCity,
-    required this.role,
+    this.selectedCity = 'Москва',
+    this.role = UserTripRole.passenger,
   });
 
   @override
@@ -21,71 +21,222 @@ class ProfileSetupScreen extends StatefulWidget {
 
 class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final TextEditingController _nameController = TextEditingController();
-  String _gender = 'Мужской';
-  bool _isSmoker = false;
-  DateTime _birthDate = DateTime(1995, 6, 15);
+  final FocusNode _nameFocusNode = FocusNode();
+  bool _isFocused = false;
+  String? _selectedPhotoUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameFocusNode.addListener(() {
+      setState(() {
+        _isFocused = _nameFocusNode.hasFocus;
+      });
+    });
+  }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _nameFocusNode.dispose();
     super.dispose();
   }
 
-  void _onComplete() {
-    final name = _nameController.text.trim();
-    if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Пожалуйста, введите ваше имя'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
+  bool get _canProceed => _nameController.text.trim().isNotEmpty;
 
-    Navigator.pushAndRemoveUntil(
+  void _showPhotoSourceBottomSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Color(0xFFF1F2F3),
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(16),
+              topRight: Radius.circular(16),
+            ),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Drag handle
+                Center(
+                  child: Container(
+                    width: 43,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFCACBCE),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Title: Загрузка фотографии
+                const Text(
+                  'Загрузка фотографии',
+                  style: TextStyle(
+                    color: Color(0xFF0C0C0C),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    height: 1.29,
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Row: Камера / Галерея
+                Row(
+                  children: [
+                    // Camera card
+                    Expanded(
+                      child: InkWell(
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          setState(() {
+                            // Sample photo matching Figma mockup (Anastasia)
+                            _selectedPhotoUrl =
+                                'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&fit=crop&crop=faces';
+                            if (_nameController.text.isEmpty) {
+                              _nameController.text = 'Анастасия';
+                            }
+                          });
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF1EB74D),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Center(
+                                  child: Icon(
+                                    Icons.camera_alt_rounded,
+                                    size: 24,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Камера',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Color(0xFF0C0C0C),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w400,
+                                  height: 1.33,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    // Gallery card
+                    Expanded(
+                      child: InkWell(
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          setState(() {
+                            // Sample photo matching Figma mockup (Anastasia)
+                            _selectedPhotoUrl =
+                                'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&fit=crop&crop=faces';
+                            if (_nameController.text.isEmpty) {
+                              _nameController.text = 'Анастасия';
+                            }
+                          });
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF1EB74D),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Center(
+                                  child: Icon(
+                                    Icons.image_rounded,
+                                    size: 24,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Галерея',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Color(0xFF0C0C0C),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w400,
+                                  height: 1.33,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _onNext() {
+    if (!_canProceed) return;
+
+    final name = _nameController.text.trim();
+    Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (context) => HomeScreen(
+        builder: (context) => ProfileLoadingScreen(
           userName: name,
           phoneNumber: widget.phoneNumber,
           selectedCity: widget.selectedCity,
           role: widget.role,
         ),
       ),
-      (route) => false,
     );
-  }
-
-  Future<void> _selectBirthDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _birthDate,
-      firstDate: DateTime(1940),
-      lastDate: DateTime.now().subtract(const Duration(days: 365 * 14)),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF1EB74D),
-              onPrimary: Colors.white,
-              onSurface: Color(0xFF0C0C0C),
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-
-    if (picked != null) {
-      setState(() {
-        _birthDate = picked;
-      });
-    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final hasText = _nameController.text.isNotEmpty;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
         statusBarColor: const Color(0xFFF1F2F3),
@@ -95,326 +246,253 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              // Header
+              // Header matching Figma: round ID badge icon on left + "Создайте свой профиль"
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: const Text(
-                  'Личные данные',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Color(0xFF0C0C0C),
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    height: 1.20,
+                padding: const EdgeInsets.only(bottom: 12),
+                decoration: const BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: Color(0xFFE4E5E6),
+                      width: 1,
+                    ),
                   ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF7F7F8),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Icon(
+                          Icons.badge_outlined,
+                          size: 20,
+                          color: Color(0xFF0C0C0C),
+                        ),
+                      ),
+                    ),
+                    const Expanded(
+                      child: Text(
+                        'Создайте свой профиль',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Color(0xFF0C0C0C),
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          height: 1.20,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 48), // Balance spacing
+                  ],
                 ),
               ),
 
+              // Content Body
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
 
-                      // Avatar photo upload placeholder
-                      Stack(
-                        alignment: Alignment.bottomRight,
-                        children: [
-                          Container(
-                            width: 100,
-                            height: 100,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE8F8ED),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: const Color(0xFF1EB74D),
-                                width: 2,
-                              ),
-                            ),
-                            child: const Center(
-                              child: Icon(
-                                Icons.person_rounded,
-                                size: 56,
-                                color: Color(0xFF1EB74D),
-                              ),
-                            ),
-                          ),
-                          Container(
-                            width: 32,
-                            height: 32,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF1EB74D),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.camera_alt_rounded,
-                              size: 18,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
+                      // Subtitle matching Figma
                       const Text(
-                        'Добавить фото профиля',
+                        'Создайте профиль и найдите подходящую поездку',
                         style: TextStyle(
-                          color: Color(0xFF1EB74D),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                          color: Color(0x7F0C0C0C),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w400,
+                          height: 1.33,
                         ),
                       ),
 
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 36),
 
-                      // Form Fields Card
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x06000000),
-                              blurRadius: 8,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Full Name
-                            const Text(
-                              'Имя и Фамилия',
-                              style: TextStyle(
-                                color: Color(0xFF0C0C0C),
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            TextField(
-                              controller: _nameController,
-                              textCapitalization: TextCapitalization.words,
-                              cursorColor: const Color(0xFF1EB74D),
-                              decoration: InputDecoration(
-                                hintText: 'Иван Иванов',
-                                hintStyle: const TextStyle(
-                                  color: Color(0xFF95969C),
-                                  fontSize: 15,
-                                ),
-                                filled: true,
-                                fillColor: const Color(0xFFF6F6F7),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide.none,
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 12,
-                                ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 18),
-
-                            // Gender Selector
-                            const Text(
-                              'Пол',
-                              style: TextStyle(
-                                color: Color(0xFF0C0C0C),
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
+                      // Avatar 96x96 with edit badge matching Figma exactly
+                      Center(
+                        child: GestureDetector(
+                          onTap: _showPhotoSourceBottomSheet,
+                          child: SizedBox(
+                            width: 96,
+                            height: 96,
+                            child: Stack(
                               children: [
-                                Expanded(
-                                  child: _GenderPill(
-                                    title: 'Мужской',
-                                    isSelected: _gender == 'Мужской',
-                                    onTap: () => setState(() => _gender = 'Мужской'),
+                                Container(
+                                  width: 96,
+                                  height: 96,
+                                  clipBehavior: Clip.antiAlias,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF3F3F3),
+                                    shape: BoxShape.circle,
+                                    image: _selectedPhotoUrl != null
+                                        ? DecorationImage(
+                                            image: NetworkImage(_selectedPhotoUrl!),
+                                            fit: BoxFit.cover,
+                                          )
+                                        : null,
                                   ),
+                                  child: _selectedPhotoUrl == null
+                                      ? const Center(
+                                          child: Icon(
+                                            Icons.person_rounded,
+                                            size: 54,
+                                            color: Color(0xFF8E8E93),
+                                          ),
+                                        )
+                                      : null,
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: _GenderPill(
-                                    title: 'Женский',
-                                    isSelected: _gender == 'Женский',
-                                    onTap: () => setState(() => _gender = 'Женский'),
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            const SizedBox(height: 18),
-
-                            // Date of Birth
-                            const Text(
-                              'Дата рождения',
-                              style: TextStyle(
-                                color: Color(0xFF0C0C0C),
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            InkWell(
-                              onTap: _selectBirthDate,
-                              borderRadius: BorderRadius.circular(12),
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 12,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF6F6F7),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      '${_birthDate.day.toString().padLeft(2, '0')}.${_birthDate.month.toString().padLeft(2, '0')}.${_birthDate.year}',
-                                      style: const TextStyle(
-                                        color: Color(0xFF0C0C0C),
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w500,
+                                Positioned(
+                                  right: 0,
+                                  bottom: 0,
+                                  child: Container(
+                                    width: 24,
+                                    height: 24,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF1EB74D),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: const Center(
+                                      child: Icon(
+                                        Icons.edit,
+                                        size: 14,
+                                        color: Colors.white,
                                       ),
                                     ),
-                                    const Icon(
-                                      Icons.calendar_today_rounded,
-                                      size: 18,
-                                      color: Color(0xFF1EB74D),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 18),
-
-                            // Smoking preference
-                            const Text(
-                              'Отношение к курению',
-                              style: TextStyle(
-                                color: Color(0xFF0C0C0C),
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _GenderPill(
-                                    title: 'Не курю',
-                                    isSelected: !_isSmoker,
-                                    onTap: () => setState(() => _isSmoker = false),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: _GenderPill(
-                                    title: 'Курю',
-                                    isSelected: _isSmoker,
-                                    onTap: () => setState(() => _isSmoker = true),
                                   ),
                                 ),
                               ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 24),
+
+                      const SizedBox(height: 36),
+
+                      // "Имя" Input Field with line border matching Figma & screenshots
+                      GestureDetector(
+                        onTap: () => _nameFocusNode.requestFocus(),
+                        behavior: HitTestBehavior.opaque,
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: _isFocused
+                                    ? const Color(0xFF0C0C0C)
+                                    : const Color(0xFFE4E5E6),
+                                width: 1.0,
+                              ),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (hasText || _isFocused)
+                                Text(
+                                  'Имя',
+                                  style: TextStyle(
+                                    color: _isFocused
+                                        ? const Color(0xFF0C0C0C)
+                                        : const Color(0x7F0C0C0C),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w400,
+                                    height: 1.33,
+                                  ),
+                                ),
+                              TextField(
+                                controller: _nameController,
+                                focusNode: _nameFocusNode,
+                                cursorColor: const Color(0xFF0C0C0C),
+                                cursorWidth: 1.5,
+                                style: const TextStyle(
+                                  color: Color(0xFF0C0C0C),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w400,
+                                  height: 1.33,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: (hasText || _isFocused) ? null : 'Имя',
+                                  hintStyle: const TextStyle(
+                                    color: Color(0x7F0C0C0C),
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w400,
+                                    height: 1.29,
+                                  ),
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                                ),
+                                onChanged: (_) => setState(() {}),
+                                onSubmitted: (_) => _onNext(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
 
-              // Bottom Sticky Button: "Сохранить и продолжить"
+              // Sticky Bottom Button "Далее" matching Figma
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 decoration: const BoxDecoration(
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0x0A000000),
-                      blurRadius: 10,
-                      offset: Offset(0, -4),
+                  border: Border(
+                    top: BorderSide(
+                      color: Color(0xFFE4E5E6),
+                      width: 1,
                     ),
-                  ],
+                  ),
                 ),
                 child: SizedBox(
                   width: double.infinity,
                   height: 48,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1EB74D),
-                      foregroundColor: Colors.white,
+                      backgroundColor: _canProceed
+                          ? const Color(0xFF1EB74D)
+                          : Colors.transparent,
+                      foregroundColor: _canProceed
+                          ? Colors.white
+                          : const Color(0x7F0C0C0C),
                       elevation: 0,
+                      shadowColor: Colors.transparent,
+                      side: BorderSide(
+                        color: _canProceed
+                            ? const Color(0xFF1EB74D)
+                            : const Color(0xFFE4E5E6),
+                        width: 1,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: _onComplete,
-                    child: const Text(
-                      'Сохранить и продолжить',
-                      style: TextStyle(
+                    onPressed: _canProceed ? _onNext : null,
+                    child: Text(
+                      _canProceed ? 'Далее' : 'Начать',
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
+                        height: 1.33,
                       ),
                     ),
                   ),
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GenderPill extends StatelessWidget {
-  final String title;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _GenderPill({
-    required this.title,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        height: 42,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF1EB74D) : const Color(0xFFF6F6F7),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isSelected ? const Color(0xFF1EB74D) : const Color(0xFFE4E5E6),
-          ),
-        ),
-        child: Text(
-          title,
-          style: TextStyle(
-            color: isSelected ? Colors.white : const Color(0xFF0C0C0C),
-            fontSize: 14,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
           ),
         ),
       ),

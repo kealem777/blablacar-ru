@@ -484,9 +484,9 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
                       ),
                     ),
                     onPressed: (_isCodeComplete && !_hasError) ? _onVerify : null,
-                    child: const Text(
-                      'Вход',
-                      style: TextStyle(
+                    child: Text(
+                      widget.isLoginFlow ? 'Вход' : 'Далее',
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                         height: 1.33,
