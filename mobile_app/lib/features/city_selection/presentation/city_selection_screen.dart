@@ -128,10 +128,13 @@ class _CitySelectionScreenState extends State<CitySelectionScreen> {
   void _selectCity(String city) {
     setState(() {
       _selectedCity = city;
+      _searchController.text = city;
+      _searchQuery = city;
+      _searchFocusNode.unfocus();
     });
   }
 
-  void _onContinue() {
+  void _onNext() {
     if (_selectedCity == null) return;
 
     if (widget.onCitySelected != null) {
@@ -214,9 +217,15 @@ class _CitySelectionScreenState extends State<CitySelectionScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF1EB74D), width: 1.5),
+                    borderSide: const BorderSide(
+                      color: Color(0xFF1EB74D),
+                      width: 1.5,
+                    ),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
@@ -258,7 +267,8 @@ class _CitySelectionScreenState extends State<CitySelectionScreen> {
   @override
   Widget build(BuildContext context) {
     final filtered = _filteredCities;
-    final isSearching = _searchQuery.isNotEmpty || _isSearchFocused;
+    final isFocused = _isSearchFocused;
+    final hasSelection = _selectedCity != null;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
@@ -270,10 +280,10 @@ class _CitySelectionScreenState extends State<CitySelectionScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top Header matching Figma: "Выберите ваш город"
+              // Header matching Figma: "Выберите ваш город"
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.only(top: 8, bottom: 12),
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
@@ -303,13 +313,12 @@ class _CitySelectionScreenState extends State<CitySelectionScreen> {
                 ),
               ),
 
-              // Search & Subtitle area
+              // Subtitle & Search Input matching Figma
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Subtitle from Figma
                     const Text(
                       'Поездки доступны в выбранном городе и его окрестностях',
                       style: TextStyle(
@@ -321,16 +330,18 @@ class _CitySelectionScreenState extends State<CitySelectionScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Search input matching Figma: green underline & green icon when active
+                    // Search Input Bar
+                    // When focused: green bottom border & green icon (Выбор города 2.png)
+                    // When unfocused: grey bottom border & grey icon (Выбор города 1, 3, 4.png)
                     Container(
-                      height: 40,
+                      height: 38,
                       decoration: BoxDecoration(
                         border: Border(
                           bottom: BorderSide(
-                            color: isSearching
+                            color: isFocused
                                 ? const Color(0xFF1EB74D)
                                 : const Color(0xFFE4E5E6),
-                            width: isSearching ? 1.5 : 1.0,
+                            width: isFocused ? 1.5 : 1.0,
                           ),
                         ),
                       ),
@@ -338,8 +349,8 @@ class _CitySelectionScreenState extends State<CitySelectionScreen> {
                         children: [
                           Icon(
                             Icons.search_rounded,
-                            size: 22,
-                            color: isSearching
+                            size: 20,
+                            color: isFocused
                                 ? const Color(0xFF1EB74D)
                                 : const Color(0x7F0C0C0C),
                           ),
@@ -352,12 +363,15 @@ class _CitySelectionScreenState extends State<CitySelectionScreen> {
                               onChanged: (val) {
                                 setState(() {
                                   _searchQuery = val;
+                                  if (_selectedCity != val) {
+                                    _selectedCity = null;
+                                  }
                                 });
                               },
                               style: const TextStyle(
                                 color: Color(0xFF0C0C0C),
                                 fontSize: 16,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w400,
                               ),
                               decoration: const InputDecoration(
                                 hintText: 'Поиск города...',
@@ -372,12 +386,13 @@ class _CitySelectionScreenState extends State<CitySelectionScreen> {
                               ),
                             ),
                           ),
-                          if (_searchQuery.isNotEmpty)
+                          if (_searchController.text.isNotEmpty && isFocused)
                             GestureDetector(
                               onTap: () {
                                 _searchController.clear();
                                 setState(() {
                                   _searchQuery = '';
+                                  _selectedCity = null;
                                 });
                               },
                               child: Container(
@@ -402,238 +417,218 @@ class _CitySelectionScreenState extends State<CitySelectionScreen> {
                 ),
               ),
 
-              // City List Inside Rounded White Container
+              const SizedBox(height: 16),
+
+              // City List Card matching Figma: ShapeDecoration(color: Colors.white, borderRadius: 12)
               Expanded(
-                child: Container(
-                  width: double.infinity,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(20),
-                      topRight: Radius.circular(20),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(20),
-                      topRight: Radius.circular(20),
-                    ),
-                    child: filtered.isEmpty
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.location_off_rounded,
-                                    size: 48,
-                                    color: Color(0xFF95969C),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    'Город "$_searchQuery" не найден',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: Color(0xFF0C0C0C),
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  const Text(
-                                    'Нажмите кнопку ниже, чтобы предложить ваш населенный пункт',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: Color(0x7F0C0C0C),
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        : ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                            itemCount: filtered.length,
-                            itemBuilder: (context, index) {
-                              final letter = filtered.keys.elementAt(index);
-                              final cities = filtered[letter]!;
-
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 8),
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                decoration: const BoxDecoration(
-                                  border: Border(
-                                    bottom: BorderSide(
-                                      color: Color(0xFFF6F6F7),
-                                      width: 1,
-                                    ),
-                                  ),
-                                ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: filtered.isEmpty
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    // Alphabet Badge: "А", "Б", "М", etc.
-                                    Container(
-                                      width: 28,
-                                      height: 28,
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF3F3F3),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        letter,
-                                        style: const TextStyle(
-                                          color: Color(0xFF0C0C0C),
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                    const Icon(
+                                      Icons.location_off_rounded,
+                                      size: 48,
+                                      color: Color(0xFF95969C),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      'Город "$_searchQuery" не найден',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: Color(0xFF0C0C0C),
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                    const SizedBox(height: 8),
-
-                                    // Cities in group
-                                    ...cities.map((city) {
-                                      final isSelected = _selectedCity == city;
-                                      return InkWell(
-                                        onTap: () => _selectCity(city),
-                                        borderRadius: BorderRadius.circular(8),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 10,
-                                            horizontal: 4,
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  city,
-                                                  style: TextStyle(
-                                                    color: isSelected
-                                                        ? const Color(0xFF1EB74D)
-                                                        : const Color(0xFF0C0C0C),
-                                                    fontSize: 17,
-                                                    fontWeight: isSelected
-                                                        ? FontWeight.w600
-                                                        : FontWeight.w400,
-                                                    height: 1.29,
-                                                  ),
-                                                ),
-                                              ),
-                                              if (isSelected)
-                                                const Icon(
-                                                  Icons.check_circle_rounded,
-                                                  color: Color(0xFF1EB74D),
-                                                  size: 20,
-                                                ),
-                                            ],
-                                          ),
+                                    const SizedBox(height: 12),
+                                    OutlinedButton(
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor:
+                                            const Color(0xFF1EB74D),
+                                        side: const BorderSide(
+                                          color: Color(0xFF1EB74D),
                                         ),
-                                      );
-                                    }),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                      ),
+                                      onPressed: _showAddCustomCitySheet,
+                                      child: const Text(
+                                        'Моего города нет в списке',
+                                      ),
+                                    ),
                                   ],
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                ),
-              ),
-
-              // Sticky Bottom Bar with Two Buttons from Figma
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0x0A000000),
-                      blurRadius: 10,
-                      offset: Offset(0, -4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Button 1: "Моего города нет в списке"
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF1EB74D),
-                          side: const BorderSide(
-                            color: Color(0xFF1EB74D),
-                            width: 1.5,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onPressed: _showAddCustomCitySheet,
-                        child: const Text(
-                          'Моего города нет в списке',
-                          style: TextStyle(
-                            color: Color(0xFF1EB74D),
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    // Button 2: "Продолжить"
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: _selectedCity == null
-                          ? Container(
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF6F6F7),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: const Color(0xFFE4E5E6),
-                                ),
-                              ),
-                              child: const Text(
-                                'Продолжить',
-                                style: TextStyle(
-                                  color: Color(0xFF95969C),
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             )
-                          : ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF1EB74D),
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
+                          : ListView.builder(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
                               ),
-                              onPressed: _onContinue,
-                              child: Text(
-                                'Продолжить (${_selectedCity!})',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                              itemCount: filtered.length,
+                              itemBuilder: (context, index) {
+                                final letter = filtered.keys.elementAt(index);
+                                final cities = filtered[letter]!;
+
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16,
+                                  ),
+                                  decoration: const BoxDecoration(
+                                    border: Border(
+                                      bottom: BorderSide(
+                                        color: Color(0xFFE4E5E6),
+                                        width: 1,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      // Alphabet Badge matching Figma:
+                                      // padding: horizontal 12, vertical 4, color: #F3F3F3, borderRadius: 12
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF3F3F3),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                        ),
+                                        child: Text(
+                                          letter,
+                                          style: const TextStyle(
+                                            color: Color(0xFF0C0C0C),
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            height: 1.38,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 16),
+
+                                      // Cities in Group
+                                      ...cities.map((city) {
+                                        final isSelected =
+                                            _selectedCity == city;
+                                        return InkWell(
+                                          onTap: () => _selectCity(city),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 10,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    city,
+                                                    style: TextStyle(
+                                                      color: isSelected
+                                                          ? const Color(
+                                                              0xFF1EB74D)
+                                                          : const Color(
+                                                              0xFF0C0C0C),
+                                                      fontSize: 17,
+                                                      fontWeight: isSelected
+                                                          ? FontWeight.w600
+                                                          : FontWeight.w400,
+                                                      height: 1.29,
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (isSelected)
+                                                  const Icon(
+                                                    Icons.check_rounded,
+                                                    color: Color(0xFF1EB74D),
+                                                    size: 20,
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      }),
+                                    ],
+                                  ),
+                                );
+                              },
                             ),
                     ),
-                  ],
+                  ),
                 ),
               ),
+
+              // Bottom Area:
+              // When city is selected, shows sticky green "Далее" button (Выбор города 4.png)
+              if (hasSelection)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFF1F2F3),
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1EB74D),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: _onNext,
+                      child: const Text(
+                        'Далее',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                // When not selected yet: subtle suggestion link
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  alignment: Alignment.center,
+                  child: TextButton(
+                    onPressed: _showAddCustomCitySheet,
+                    child: const Text(
+                      'Моего города нет в списке',
+                      style: TextStyle(
+                        color: Color(0xFF1EB74D),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
