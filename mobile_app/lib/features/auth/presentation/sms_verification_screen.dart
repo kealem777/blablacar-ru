@@ -3,17 +3,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:blablacar_ru/features/auth/presentation/profile_setup_screen.dart';
+import 'package:blablacar_ru/features/home/presentation/home_screen.dart';
 
 class SmsVerificationScreen extends StatefulWidget {
   final String phoneNumber;
   final String selectedCity;
   final UserTripRole role;
+  final bool isLoginFlow;
 
   const SmsVerificationScreen({
     super.key,
     required this.phoneNumber,
-    required this.selectedCity,
-    required this.role,
+    this.selectedCity = 'Москва',
+    this.role = UserTripRole.passenger,
+    this.isLoginFlow = false,
   });
 
   @override
@@ -21,29 +24,28 @@ class SmsVerificationScreen extends StatefulWidget {
 }
 
 class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
-  final List<TextEditingController> _codeControllers =
+  final List<TextEditingController> _controllers =
       List.generate(6, (_) => TextEditingController());
   final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
 
-  int _resendCountdown = 59;
+  int _secondsLeft = 59;
   Timer? _timer;
-  String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    _startCountdown();
+    _startTimer();
   }
 
-  void _startCountdown() {
+  void _startTimer() {
     _timer?.cancel();
     setState(() {
-      _resendCountdown = 59;
+      _secondsLeft = 59;
     });
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_resendCountdown > 0) {
+      if (_secondsLeft > 0) {
         setState(() {
-          _resendCountdown--;
+          _secondsLeft--;
         });
       } else {
         timer.cancel();
@@ -54,7 +56,7 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    for (var c in _codeControllers) {
+    for (var c in _controllers) {
       c.dispose();
     }
     for (var f in _focusNodes) {
@@ -63,16 +65,29 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
     super.dispose();
   }
 
-  String get _currentCode =>
-      _codeControllers.map((c) => c.text.trim()).join();
+  String get _currentCode => _controllers.map((c) => c.text.trim()).join();
 
-  void _verifyCode() {
-    final code = _currentCode;
-    // According to test spec: hardcoded code is always 111111
-    if (code == '111111' || code.length == 6) {
-      setState(() {
-        _errorMessage = null;
-      });
+  bool get _isCodeComplete => _currentCode.length == 6;
+
+  void _onVerify() {
+    if (!_isCodeComplete) return;
+
+    if (widget.isLoginFlow) {
+      // Existing user login: goes straight to Home
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (context) => HomeScreen(
+            userName: 'Пользователь',
+            phoneNumber: widget.phoneNumber,
+            selectedCity: widget.selectedCity,
+            role: widget.role,
+          ),
+        ),
+        (route) => false,
+      );
+    } else {
+      // Registration: goes to Profile Setup
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -83,22 +98,22 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
           ),
         ),
       );
-    } else {
-      setState(() {
-        _errorMessage = 'Неверный код. Используйте 111111 для теста.';
-      });
     }
   }
 
   void _quickFillTestCode() {
     for (int i = 0; i < 6; i++) {
-      _codeControllers[i].text = '1';
+      _controllers[i].text = '1';
     }
-    _verifyCode();
+    setState(() {});
+    _onVerify();
   }
 
   @override
   Widget build(BuildContext context) {
+    final formattedTime =
+        '0:${_secondsLeft.toString().padLeft(2, '0')}';
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
         statusBarColor: const Color(0xFFF1F2F3),
@@ -108,181 +123,145 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              // Header
+              // Header matching Figma: "СМС-код" + Round back button
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Stack(
-                  alignment: Alignment.center,
+                padding: const EdgeInsets.only(bottom: 12),
+                decoration: const BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: Color(0xFFE4E5E6),
+                      width: 1,
+                    ),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Positioned(
-                      left: 8,
-                      child: IconButton(
-                        icon: const Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          size: 20,
-                          color: Color(0xFF0C0C0C),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: InkWell(
+                        onTap: () => Navigator.pop(context),
+                        borderRadius: BorderRadius.circular(999),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            size: 18,
+                            color: Color(0xFF1EB74D),
+                          ),
                         ),
-                        onPressed: () => Navigator.pop(context),
                       ),
                     ),
-                    const Text(
-                      'Подтверждение',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Color(0xFF0C0C0C),
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        height: 1.20,
+                    const Expanded(
+                      child: Text(
+                        'СМС-код',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Color(0xFF0C0C0C),
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          height: 1.20,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 48), // Balances the back icon
                   ],
                 ),
               ),
 
+              // Body Content
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Введите код из SMS',
-                        style: TextStyle(
-                          color: Color(0xFF0C0C0C),
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          height: 1.25,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Код отправлен на номер ${widget.phoneNumber}',
-                        style: const TextStyle(
-                          color: Color(0x7F0C0C0C),
-                          fontSize: 15,
-                          fontWeight: FontWeight.w400,
-                          height: 1.33,
-                        ),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      // Test Spec Hint Banner
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE8F8ED),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(0xFF1EB74D).withOpacity(0.3),
-                          ),
-                        ),
-                        child: Row(
+                      // Subtitle matching Figma
+                      Text.rich(
+                        TextSpan(
                           children: [
-                            const Icon(
-                              Icons.info_outline_rounded,
-                              color: Color(0xFF1EB74D),
-                              size: 22,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Тестовый код: 111111',
-                                    style: TextStyle(
-                                      color: Color(0xFF1EB74D),
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'SMS-сервис отключен по заданию. Нажмите для автозаполнения.',
-                                    style: TextStyle(
-                                      color: const Color(0xFF0C0C0C).withOpacity(0.7),
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
+                            const TextSpan(
+                              text: 'Введите код подтверждения из SMS, отправленного на ',
+                              style: TextStyle(
+                                color: Color(0x7F0C0C0C),
+                                fontSize: 15,
+                                fontWeight: FontWeight.w400,
+                                height: 1.33,
                               ),
                             ),
-                            TextButton(
-                              onPressed: _quickFillTestCode,
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                backgroundColor: const Color(0xFF1EB74D),
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              ),
-                              child: const Text(
-                                'Вставить',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                            TextSpan(
+                              text: widget.phoneNumber,
+                              style: const TextStyle(
+                                color: Color(0xFF0C0C0C),
+                                fontSize: 15,
+                                fontWeight: FontWeight.w400,
+                                height: 1.33,
                               ),
                             ),
                           ],
                         ),
+                        textAlign: TextAlign.center,
                       ),
 
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 24),
 
-                      // 6 Digits Input Row
+                      // 6 Digits Input Row matching Figma 52x52 rounded 12
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: List.generate(6, (index) {
-                          return SizedBox(
-                            width: 48,
-                            height: 56,
+                          final hasValue = _controllers[index].text.isNotEmpty;
+                          return Container(
+                            width: 52,
+                            height: 52,
+                            margin: EdgeInsets.only(
+                              left: index == 0 ? 0 : 2,
+                              right: index == 5 ? 0 : 2,
+                            ),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                             child: TextField(
-                              controller: _codeControllers[index],
+                              controller: _controllers[index],
                               focusNode: _focusNodes[index],
                               keyboardType: TextInputType.number,
                               textAlign: TextAlign.center,
-                              cursorColor: const Color(0xFF1EB74D),
+                              cursorColor: const Color(0xFF0C0C0C),
                               maxLength: 1,
                               style: const TextStyle(
                                 color: Color(0xFF0C0C0C),
-                                fontSize: 22,
+                                fontSize: 18,
                                 fontWeight: FontWeight.w700,
                               ),
                               decoration: InputDecoration(
                                 counterText: '',
-                                filled: true,
-                                fillColor: Colors.white,
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
-                                    color: Color(0xFFE4E5E6),
-                                  ),
+                                hintText: hasValue ? null : '-',
+                                hintStyle: const TextStyle(
+                                  color: Color(0xFF0C0C0C),
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
                                 ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
-                                    color: Color(0xFF1EB74D),
-                                    width: 2,
-                                  ),
-                                ),
+                                border: InputBorder.none,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
                               ),
                               onChanged: (val) {
+                                setState(() {});
                                 if (val.isNotEmpty && index < 5) {
                                   _focusNodes[index + 1].requestFocus();
                                 } else if (val.isEmpty && index > 0) {
                                   _focusNodes[index - 1].requestFocus();
                                 }
-                                if (_currentCode.length == 6) {
-                                  _verifyCode();
+                                if (_isCodeComplete) {
+                                  _onVerify();
                                 }
                               },
                             ),
@@ -290,83 +269,96 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
                         }),
                       ),
 
-                      if (_errorMessage != null) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          _errorMessage!,
-                          style: const TextStyle(
-                            color: Colors.red,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-
                       const SizedBox(height: 24),
 
-                      // Resend countdown
-                      Center(
-                        child: _resendCountdown > 0
-                            ? Text(
-                                'Запросить код повторно можно через $_resendCountdown с',
-                                style: const TextStyle(
-                                  color: Color(0x7F0C0C0C),
-                                  fontSize: 14,
-                                ),
-                              )
-                            : TextButton(
-                                onPressed: _startCountdown,
-                                child: const Text(
-                                  'Отправить код повторно',
-                                  style: TextStyle(
-                                    color: Color(0xFF1EB74D),
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                      // Resend Code Countdown Row matching Figma
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text(
+                            'Выслать код повторно через: ',
+                            style: TextStyle(
+                              color: Color(0x7F0C0C0C),
+                              fontSize: 15,
+                              fontWeight: FontWeight.w400,
+                              height: 1.33,
+                            ),
+                          ),
+                          InkWell(
+                            onTap: _secondsLeft == 0 ? _startTimer : _quickFillTestCode,
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFF1EB74D),
+                                  width: 1,
                                 ),
                               ),
+                              child: Text(
+                                _secondsLeft > 0 ? formattedTime : 'Отправить',
+                                style: const TextStyle(
+                                  color: Color(0xFF0C0C0C),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.33,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
               ),
 
-              // Bottom Button: "Подтвердить"
+              // Sticky Bottom Button "Вход" matching Figma
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 decoration: const BoxDecoration(
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0x0A000000),
-                      blurRadius: 10,
-                      offset: Offset(0, -4),
+                  border: Border(
+                    top: BorderSide(
+                      color: Color(0xFFE4E5E6),
+                      width: 1,
                     ),
-                  ],
+                  ),
                 ),
                 child: SizedBox(
                   width: double.infinity,
                   height: 48,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _currentCode.length == 6
+                      backgroundColor: _isCodeComplete
                           ? const Color(0xFF1EB74D)
-                          : const Color(0xFFF1F2F3),
-                      foregroundColor: _currentCode.length == 6
+                          : Colors.transparent,
+                      foregroundColor: _isCodeComplete
                           ? Colors.white
-                          : const Color(0xFF95969C),
+                          : const Color(0x7F0C0C0C),
                       elevation: 0,
+                      shadowColor: Colors.transparent,
+                      side: BorderSide(
+                        color: _isCodeComplete
+                            ? const Color(0xFF1EB74D)
+                            : const Color(0xFFE4E5E6),
+                        width: 1,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: _currentCode.length == 6 ? _verifyCode : null,
+                    onPressed: _isCodeComplete ? _onVerify : null,
                     child: const Text(
-                      'Подтвердить',
+                      'Вход',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
+                        height: 1.33,
                       ),
                     ),
                   ),

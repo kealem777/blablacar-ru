@@ -42,13 +42,17 @@ class _LoginScreenState extends State<LoginScreen> {
   void _onGetCode() {
     if (!_isPhoneValid) return;
 
+    final rawPhone = _phoneController.text.trim();
+    final formatted = rawPhone.startsWith('+') ? rawPhone : '+7 $rawPhone';
+
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => SmsVerificationScreen(
-          phoneNumber: '+7 ${_phoneController.text.trim()}',
+          phoneNumber: formatted,
           selectedCity: 'Москва',
           role: UserTripRole.passenger,
+          isLoginFlow: true,
         ),
       ),
     );
