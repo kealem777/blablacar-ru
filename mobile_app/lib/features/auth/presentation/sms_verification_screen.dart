@@ -30,6 +30,7 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
 
   int _secondsLeft = 59;
   Timer? _timer;
+  bool _hasError = false;
 
   @override
   void initState() {
@@ -72,6 +73,17 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
   void _onVerify() {
     if (!_isCodeComplete) return;
 
+    if (_currentCode != '111111') {
+      setState(() {
+        _hasError = true;
+      });
+      return;
+    }
+
+    setState(() {
+      _hasError = false;
+    });
+
     if (widget.isLoginFlow) {
       // Existing user login: goes straight to Home
       Navigator.pushAndRemoveUntil(
@@ -105,7 +117,9 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
     for (int i = 0; i < 6; i++) {
       _controllers[i].text = '1';
     }
-    setState(() {});
+    setState(() {
+      _hasError = false;
+    });
     _onVerify();
   }
 
@@ -282,7 +296,13 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
                                     contentPadding: EdgeInsets.zero,
                                   ),
                                   onChanged: (val) {
-                                    setState(() {});
+                                    if (_hasError) {
+                                      setState(() {
+                                        _hasError = false;
+                                      });
+                                    } else {
+                                      setState(() {});
+                                    }
                                     if (val.isNotEmpty && index < 5) {
                                       _focusNodes[index + 1].requestFocus();
                                     } else if (val.isEmpty && index > 0) {
@@ -353,6 +373,76 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
                           ),
                         ],
                       ),
+
+                      // Error Alert Pill & Message matching Figma
+                      if (_hasError) ...[
+                        const SizedBox(height: 20),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          decoration: ShapeDecoration(
+                            color: const Color(0xFFEB4244),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            shadows: const [
+                              BoxShadow(
+                                color: Color(0x26FF453A),
+                                blurRadius: 16,
+                                offset: Offset(0, 8),
+                                spreadRadius: 0,
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 20,
+                                height: 20,
+                                decoration: const BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: const Text(
+                                  '!',
+                                  style: TextStyle(
+                                    color: Color(0xFFEB4244),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.1,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Text(
+                                'Неверный код подтверждения',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.38,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Код не подходит. Проверьте правильность введённых цифр и срок действия кода. Если код устарел, запросите новый',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Color(0xFFEB4244),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w400,
+                            height: 1.38,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -375,16 +465,16 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
                   height: 48,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _isCodeComplete
+                      backgroundColor: (_isCodeComplete && !_hasError)
                           ? const Color(0xFF1EB74D)
                           : Colors.transparent,
-                      foregroundColor: _isCodeComplete
+                      foregroundColor: (_isCodeComplete && !_hasError)
                           ? Colors.white
                           : const Color(0x7F0C0C0C),
                       elevation: 0,
                       shadowColor: Colors.transparent,
                       side: BorderSide(
-                        color: _isCodeComplete
+                        color: (_isCodeComplete && !_hasError)
                             ? const Color(0xFF1EB74D)
                             : const Color(0xFFE4E5E6),
                         width: 1,
@@ -393,7 +483,7 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: _isCodeComplete ? _onVerify : null,
+                    onPressed: (_isCodeComplete && !_hasError) ? _onVerify : null,
                     child: const Text(
                       'Вход',
                       style: TextStyle(
