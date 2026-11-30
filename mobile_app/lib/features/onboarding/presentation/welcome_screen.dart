@@ -10,16 +10,16 @@ class WelcomeScreen extends StatelessWidget {
       backgroundColor: const Color(0xFF1EB74D),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
             children: [
-              const Spacer(flex: 1),
+              const Spacer(flex: 2),
 
-              // Central Emblem & Logo from Design
+              // Central Emblem & Logo from Figma
               Center(
                 child: SizedBox(
-                  width: 280,
-                  height: 280,
+                  width: 299,
+                  height: 299,
                   child: Image.asset(
                     'assets/images/logo_pin.png',
                     fit: BoxFit.contain,
@@ -27,7 +27,7 @@ class WelcomeScreen extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 12),
 
               // Title
               const Text(
@@ -35,17 +35,17 @@ class WelcomeScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 36,
+                  fontSize: 34,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: -0.5,
+                  height: 1.0,
                 ),
               ),
 
               const SizedBox(height: 12),
 
               // Subtitle
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
+              const SizedBox(
+                width: 343,
                 child: Text(
                   'Попутчики и посылки по вашему маршруту',
                   textAlign: TextAlign.center,
@@ -53,109 +53,101 @@ class WelcomeScreen extends StatelessWidget {
                     color: Color(0xFFF3F3F3),
                     fontSize: 15,
                     fontWeight: FontWeight.w400,
-                    height: 1.35,
+                    height: 1.33,
                   ),
                 ),
               ),
 
-              const Spacer(flex: 2),
+              const Spacer(flex: 3),
 
-              // Action Buttons
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Button: "Начать"
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF0C0C0C),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const OnboardingScreen(),
+              // Action Buttons matching Онбординг 1.png
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Button: "Начать"
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF0C0C0C),
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
                           ),
-                        );
-                      },
-                      child: const Text(
-                        'Начать',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // Button: "Уже есть аккаунт"
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Colors.white, width: 1.2),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      onPressed: () {
-                        // Open Auth screen
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const OnboardingScreen(initialPage: 2),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                        );
-                      },
-                      child: const Text(
-                        'Уже есть аккаунт',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
+                        ),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const OnboardingScreen(),
+                            ),
+                          );
+                        },
+                        child: const Text(
+                          'Начать',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Color(0xFF0C0C0C),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            height: 1.38,
+                          ),
                         ),
                       ),
                     ),
-                  ),
 
-                  const SizedBox(height: 14),
+                    const SizedBox(height: 12),
 
-                  // Guest Access: "Перейти к каталогу без регистрации"
-                  TextButton(
-                    onPressed: () {
-                      // Navigate to Catalog as guest
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Вход в гостевом режиме (Каталог маршрутов)'),
-                          duration: Duration(seconds: 2),
+                    // Button: "Уже есть аккаунт"
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(
+                            color: Colors.white,
+                            width: 1,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                      );
-                    },
-                    child: const Text(
-                      'Перейти к каталогу без регистрации',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        decoration: TextDecoration.underline,
-                        decorationColor: Colors.white70,
+                        onPressed: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Переход к авторизации по номеру телефона'),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                        child: const Text(
+                          'Уже есть аккаунт',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            height: 1.38,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-
-              const SizedBox(height: 20),
             ],
           ),
         ),
