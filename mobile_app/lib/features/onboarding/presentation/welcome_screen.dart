@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:blablacar_ru/features/city_selection/presentation/city_selection_screen.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -142,6 +143,30 @@ class WelcomeScreen extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                             height: 1.38,
                           ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // Button: "Перейти к каталогу без регистрации"
+                    TextButton(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const CitySelectionScreen(),
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        'Перейти к каталогу без регистрации',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          decoration: TextDecoration.underline,
+                          decorationColor: Colors.white70,
                         ),
                       ),
                     ),

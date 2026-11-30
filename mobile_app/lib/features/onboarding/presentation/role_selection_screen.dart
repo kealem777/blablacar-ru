@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:blablacar_ru/features/city_selection/presentation/city_selection_screen.dart';
 
 enum UserTripRole { driver, passenger }
 
@@ -18,16 +19,12 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
       _selectedRole = role;
     });
 
-    final roleTitle =
-        role == UserTripRole.driver ? 'Водитель' : 'Пассажир';
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Выбрана роль: $roleTitle (переход к следующему шагу)'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const CitySelectionScreen(),
+      ),
+    );
   }
 
   @override

@@ -12,6 +12,7 @@
 - [ ] Create Flutter mobile application project with modular architecture.
 - [x] Implement UI/UX screens according to specs:
   - [x] Onboarding (all 4 Figma screens: Welcome `Онбординг 1`, Map Pin `Онбординг 2`, Car Register `Онбординг 3`, Role Selection `Онбординг 4` — Driver/Passenger)
+  - [x] City Selection (`Выбор города` — search, alphabetical grouping А, Б, В..., badges, responsive list)
   - [ ] Auth & Profile setup (SMS code `111111`, name, photo, gender, smoking)
   - [ ] Catalog of routes (filter by city/region, suggest route)
   - [ ] Route details & map view
