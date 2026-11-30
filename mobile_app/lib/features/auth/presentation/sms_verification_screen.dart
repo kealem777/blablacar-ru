@@ -301,21 +301,30 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
 
                       const SizedBox(height: 24),
 
-                      // Resend Code Countdown Row matching Figma
+                      // Resend Code / Not received Row matching Figma states
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Text(
-                            'Выслать код повторно через: ',
-                            style: TextStyle(
+                          Text(
+                            (_secondsLeft > 0 && !_isCodeComplete)
+                                ? 'Выслать код повторно через:'
+                                : 'Не получили SMS код?',
+                            style: const TextStyle(
                               color: Color(0x7F0C0C0C),
                               fontSize: 15,
                               fontWeight: FontWeight.w400,
                               height: 1.33,
                             ),
                           ),
+                          const SizedBox(width: 8),
                           InkWell(
-                            onTap: _secondsLeft == 0 ? _startTimer : _quickFillTestCode,
+                            onTap: () {
+                              if (_secondsLeft == 0) {
+                                _startTimer();
+                              } else {
+                                _quickFillTestCode();
+                              }
+                            },
                             borderRadius: BorderRadius.circular(12),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
@@ -330,7 +339,9 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
                                 ),
                               ),
                               child: Text(
-                                _secondsLeft > 0 ? formattedTime : 'Отправить',
+                                (_secondsLeft > 0 && !_isCodeComplete)
+                                    ? formattedTime
+                                    : 'Отправить',
                                 style: const TextStyle(
                                   color: Color(0xFF0C0C0C),
                                   fontSize: 15,
