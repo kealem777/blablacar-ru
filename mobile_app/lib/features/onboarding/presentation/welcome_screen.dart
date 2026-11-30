@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:blablacar_ru/features/city_selection/presentation/city_selection_screen.dart';
+import 'package:blablacar_ru/features/auth/presentation/login_screen.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -127,10 +128,10 @@ class WelcomeScreen extends StatelessWidget {
                           ),
                         ),
                         onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Переход к авторизации по номеру телефона'),
-                              duration: Duration(seconds: 2),
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const LoginScreen(),
                             ),
                           );
                         },
