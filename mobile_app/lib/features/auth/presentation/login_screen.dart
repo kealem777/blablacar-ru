@@ -114,42 +114,59 @@ class _LoginScreenState extends State<LoginScreen> {
 
                       const SizedBox(height: 48),
 
-                      // Phone Input Field matching Figma
+                      // Phone Input Field matching Figma state 1 & state 2 (focused)
                       Container(
                         height: 52,
                         decoration: BoxDecoration(
                           border: Border(
                             bottom: BorderSide(
                               color: _isFocused
-                                  ? const Color(0xFF1EB74D)
+                                  ? const Color(0xFF0C0C0C)
                                   : const Color(0xFFE4E5E6),
-                              width: _isFocused ? 1.5 : 1.0,
+                              width: 1.0,
                             ),
                           ),
                         ),
-                        alignment: Alignment.centerLeft,
-                        child: TextField(
-                          controller: _phoneController,
-                          focusNode: _phoneFocusNode,
-                          keyboardType: TextInputType.phone,
-                          cursorColor: const Color(0xFF1EB74D),
-                          style: const TextStyle(
-                            color: Color(0xFF0C0C0C),
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          decoration: const InputDecoration(
-                            hintText: 'Номер телефона',
-                            hintStyle: TextStyle(
-                              color: Color(0x7F0C0C0C),
-                              fontSize: 15,
-                              fontWeight: FontWeight.w400,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (_isFocused || _phoneController.text.isNotEmpty)
+                              const Text(
+                                'Номер телефона',
+                                style: TextStyle(
+                                  color: Color(0xFF0C0C0C),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w400,
+                                  height: 1.2,
+                                ),
+                              ),
+                            TextField(
+                              controller: _phoneController,
+                              focusNode: _phoneFocusNode,
+                              keyboardType: TextInputType.phone,
+                              cursorColor: const Color(0xFF0C0C0C),
+                              style: const TextStyle(
+                                color: Color(0xFF0C0C0C),
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: (_isFocused || _phoneController.text.isNotEmpty)
+                                    ? null
+                                    : 'Номер телефона',
+                                hintStyle: const TextStyle(
+                                  color: Color(0x7F0C0C0C),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                                border: InputBorder.none,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                              onChanged: (_) => setState(() {}),
                             ),
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
-                          ),
-                          onChanged: (_) => setState(() {}),
+                          ],
                         ),
                       ),
 
