@@ -22,7 +22,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => const CitySelectionScreen(),
+        builder: (context) => CitySelectionScreen(role: role),
       ),
     );
   }

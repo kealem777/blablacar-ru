@@ -583,20 +583,26 @@ class _CitySelectionScreenState extends State<CitySelectionScreen> {
               if (hasSelection)
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   decoration: const BoxDecoration(
                     color: Color(0xFFF1F2F3),
+                    border: Border(
+                      top: BorderSide(
+                        width: 1,
+                        color: Color(0xFFE4E5E6),
+                      ),
+                    ),
                   ),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   child: SizedBox(
                     width: double.infinity,
-                    height: 52,
+                    height: 48,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF1EB74D),
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
                       onPressed: _onNext,
@@ -604,7 +610,7 @@ class _CitySelectionScreenState extends State<CitySelectionScreen> {
                         'Далее',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 17,
+                          fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
