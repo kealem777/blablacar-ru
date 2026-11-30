@@ -5,5 +5,7 @@ set "ANDROID_USER_HOME=D:\.android"
 set "ANDROID_AVD_HOME=D:\.android\avd"
 set "PATH=D:\Programs\android-sdk\emulator;D:\Programs\android-sdk\platform-tools;%PATH%"
 
-echo Starting Android Emulator (Pixel_API_34)...
-start "" "D:\Programs\android-sdk\emulator\emulator.exe" -avd Pixel_API_34
+echo ==============================================
+echo Запуск Android эмулятора Pixel API 34...
+echo ==============================================
+"D:\Programs\android-sdk\emulator\emulator.exe" -avd Pixel_API_34 -gpu swiftshader_indirect

@@ -10,8 +10,8 @@
 - [ ] Propose and finalize Backend + Database stack (Supabase PostgreSQL + Node.js / Serverless).
 - [ ] Create Backend / Database migrations & mock seed data.
 - [ ] Create Flutter mobile application project with modular architecture.
-- [ ] Implement UI/UX screens according to specs:
-  - [ ] Onboarding (multi-step, guest / auth transition)
+- [x] Implement UI/UX screens according to specs:
+  - [x] Onboarding (Welcome screen matching Figma design, multi-step, guest / auth transition)
   - [ ] Auth & Profile setup (SMS code `111111`, name, photo, gender, smoking)
   - [ ] Catalog of routes (filter by city/region, suggest route)
   - [ ] Route details & map view

@@ -17,18 +17,12 @@ class WelcomeScreen extends StatelessWidget {
 
               // Central Emblem & Logo from Design
               Center(
-                child: Container(
-                  width: 250,
-                  height: 250,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1EB74D),
-                    borderRadius: BorderRadius.circular(30),
-                  ),
+                child: SizedBox(
+                  width: 280,
+                  height: 280,
                   child: Image.asset(
-                    'assets/images/onboarding_1.png',
-                    fit: BoxFit.cover,
-                    alignment: const Alignment(0.0, -0.42),
+                    'assets/images/logo_pin.png',
+                    fit: BoxFit.contain,
                   ),
                 ),
               ),
