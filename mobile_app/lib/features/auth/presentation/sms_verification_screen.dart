@@ -212,11 +212,15 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
 
                       const SizedBox(height: 24),
 
-                      // 6 Digits Input Row matching Figma 52x52 rounded 12
+                      // 6 Digits Input Row matching Figma state with green borders:
+                      // width: 52, height: 52, borderRadius: 12, border: #1EB74D
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: List.generate(6, (index) {
-                          final hasValue = _controllers[index].text.isNotEmpty;
+                          final text = _controllers[index].text;
+                          final hasValue = text.isNotEmpty;
+                          final isFocused = _focusNodes[index].hasFocus;
+
                           return Container(
                             width: 52,
                             height: 52,
@@ -228,42 +232,68 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFF1EB74D),
+                                width: 1,
+                              ),
                             ),
-                            child: TextField(
-                              controller: _controllers[index],
-                              focusNode: _focusNodes[index],
-                              keyboardType: TextInputType.number,
-                              textAlign: TextAlign.center,
-                              cursorColor: const Color(0xFF0C0C0C),
-                              maxLength: 1,
-                              style: const TextStyle(
-                                color: Color(0xFF0C0C0C),
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              decoration: InputDecoration(
-                                counterText: '',
-                                hintText: hasValue ? null : '-',
-                                hintStyle: const TextStyle(
-                                  color: Color(0xFF0C0C0C),
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                if (!hasValue && isFocused)
+                                  const Text(
+                                    '|',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: Color(0xFF1EB74D),
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.29,
+                                    ),
+                                  )
+                                else if (!hasValue)
+                                  const Text(
+                                    '_',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: Color(0xFF0C0C0C),
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.29,
+                                    ),
+                                  ),
+                                TextField(
+                                  controller: _controllers[index],
+                                  focusNode: _focusNodes[index],
+                                  keyboardType: TextInputType.number,
+                                  textAlign: TextAlign.center,
+                                  showCursor: false,
+                                  maxLength: 1,
+                                  style: const TextStyle(
+                                    color: Color(0xFF0C0C0C),
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.29,
+                                  ),
+                                  decoration: const InputDecoration(
+                                    counterText: '',
+                                    border: InputBorder.none,
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                  ),
+                                  onChanged: (val) {
+                                    setState(() {});
+                                    if (val.isNotEmpty && index < 5) {
+                                      _focusNodes[index + 1].requestFocus();
+                                    } else if (val.isEmpty && index > 0) {
+                                      _focusNodes[index - 1].requestFocus();
+                                    }
+                                    if (_isCodeComplete) {
+                                      _onVerify();
+                                    }
+                                  },
                                 ),
-                                border: InputBorder.none,
-                                isDense: true,
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                              onChanged: (val) {
-                                setState(() {});
-                                if (val.isNotEmpty && index < 5) {
-                                  _focusNodes[index + 1].requestFocus();
-                                } else if (val.isEmpty && index > 0) {
-                                  _focusNodes[index - 1].requestFocus();
-                                }
-                                if (_isCodeComplete) {
-                                  _onVerify();
-                                }
-                              },
+                              ],
                             ),
                           );
                         }),
