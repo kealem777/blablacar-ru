@@ -1181,7 +1181,11 @@ class _DriverEditTripStep2ScreenState extends State<DriverEditTripStep2Screen> {
                                 // Plus button
                                 InkWell(
                                   onTap: () {
-                                    if (_passengerSeats < 8) {
+                                    final maxSeats = widget.draft.vehicleType ==
+                                            TripVehicleType.bus
+                                        ? 50
+                                        : 8;
+                                    if (_passengerSeats < maxSeats) {
                                       setState(() {
                                         _passengerSeats++;
                                         _markChanged();
@@ -1270,10 +1274,10 @@ class _DriverEditTripStep2ScreenState extends State<DriverEditTripStep2Screen> {
                   children: [
                     Row(
                       children: [
-                        // Button 1: "Сохранить"
+                        // Button 1: "Сохранить" (disabled grey when no changes, green when changed)
                         Expanded(
                           child: InkWell(
-                            onTap: _saveChanges,
+                            onTap: _hasChanges ? _saveChanges : null,
                             borderRadius: BorderRadius.circular(12),
                             child: Container(
                               height: 48,
@@ -1283,18 +1287,22 @@ class _DriverEditTripStep2ScreenState extends State<DriverEditTripStep2Screen> {
                               decoration: ShapeDecoration(
                                 color: Colors.transparent,
                                 shape: RoundedRectangleBorder(
-                                  side: const BorderSide(
+                                  side: BorderSide(
                                     width: 1,
-                                    color: Color(0xFF1EB74D),
+                                    color: _hasChanges
+                                        ? const Color(0xFF1EB74D)
+                                        : const Color(0xFFE4E5E6),
                                   ),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'Сохранить',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: Color(0xFF1EB74D),
+                                  color: _hasChanges
+                                      ? const Color(0xFF1EB74D)
+                                      : const Color(0xFF95969C),
                                   fontSize: 13,
                                   fontFamily: 'Gilroy',
                                   fontWeight: FontWeight.w600,

@@ -50,13 +50,29 @@
       - Блок «Примерное время прибытия» (интерактивный BottomSheet-пикер времени)
       - Кнопка «Опубликовать поездку» с динамической сменой состояния (неактивная серая рамка #E4E5E6 -> активная зеленая #1EB74D с белым текстом)
       - Полная интеграция с публикацией: переход на `DriverTripPublishedScreen` с заполненным лимитом Туда (1/1) и Обратно (1/1), диалог лимита при повторной попытке
-  - [ ] Catalog of routes (filter by city/region, suggest route)
-  - [ ] Route details & map view
-  - [ ] Driver subscription flow & car profile creation
-  - [ ] Passenger search & booking (10-min countdown, mock payment, reveal contacts)
-  - [ ] In-app Chat with text & image attachments
-  - [ ] My Trips (driver & passenger tabs, archive, repeat booking)
-  - [ ] Reviews system (with "5 звезд, нет отзывов" fallback)
+  - [x] **Водитель. Мои поездки** (19 экранов/диалогов/тостов):
+    - [x] `driver_trip_details_screen.dart` — детали поездки (без пассажиров, с пассажирами, завершена), редактирование мест с защитой от уменьшения ниже занятых
+    - [x] `driver_passenger_profile_screen.dart` — профиль пассажира (до принятия, после принятия, до оплаты)
+    - [x] `driver_booking_request_screen.dart` + `driver_new_response_dialog.dart` — отклики, подтверждение/отклонение, уведомления «Пришёл отклик» и «Пассажир оплатил»
+  - [x] **Водитель. Мои автомобили и Профиль**:
+    - [x] `driver_profile_screen.dart`, `driver_vehicles_screen.dart`, `driver_vehicle_details_screen.dart`, `driver_add_vehicle_screen.dart` (добавление ТС + СТС камера)
+  - [x] **Пассажир. Поиск поездки на легковом авто и автобусе** (Spec 3):
+    - [x] `passenger_trips_screen.dart` — список/пусто, ранжирование по рейтингу и расстоянию, подсветка дубликатов «Идёт регистрация пассажиров», фильтры, запрос геолокации
+    - [x] `passenger_trip_details_screen.dart` — детали поездки (есть/нет мест, цены между остановками, доп. услуги с ценами, разбивка комиссии и посылки)
+    - [x] `passenger_address_picker_sheet.dart`, `passenger_book_seat_sheet.dart`, `passenger_send_parcel_sheet.dart` (выбор размера посылки S/M/L с векторной иллюстрацией багажника)
+    - [x] `passenger_driver_accepted_dialog.dart` (принял/отклонил/отмена с счётчиком и возвратом на карту/предупреждение о бане), `passenger_booking_success_screen.dart` («Место забронировано» и «Бронь отменена»), `passenger_account_blocked_screen.dart`
+  - [x] **Пассажир. Мои заказы** (Spec 6):
+    - [x] `passenger_my_orders_screen.dart` — фильтры «Все / Созданные / Активные / Завершенные», карточки авто и посылок, переход в детали брони
+  - [x] **Профиль и переключение ролей** (Spec 10):
+    - [x] `passenger_profile_screen.dart`, `profile_role_selection_screen.dart` («Выберите роль»), `profile_personal_data_screen.dart` («Личные данные»), диалог «Выйти из аккаунта?»
+    - [x] Полная связка режимов Водитель ↔ Пассажир в `home_screen.dart` с 5-слотовой панелью навигации
+  - [x] **Чаты**:
+    - [x] `chats_list_screen.dart` и `chat_conversation_screen.dart` в едином дизайн-стиле приложения (доступны только для незавершённых поездок по ТЗ)
+  - [x] **Системные экраны**:
+    - [x] `system_screens.dart` — Загрузка, Нет интернет-соединения, Не удалось выполнить действие, Ваш аккаунт заблокирован
+  - [x] **Система отзывов и рейтинга**:
+    - [x] `review_model.dart` + SQL-схема `docs/database_reviews_schema.sql` для полноценной БД; правило отображения «5 звёзд, нет отзывов» при отсутствии отзывов
   - [ ] Admin panel (staff, route publish/unpublish, suggestions)
+  - [x] Static analysis (`flutter analyze lib` — 0 issues).
 - [ ] Test build (Windows/web + APK generation).
 - [ ] Prepare archive and delivery bundle instructions.

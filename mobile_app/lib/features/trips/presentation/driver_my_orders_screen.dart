@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:blablacar_ru/features/trips/domain/trip_creation_draft.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_create_trip_step1_screen.dart';
-import 'package:blablacar_ru/features/trips/presentation/driver_edit_trip_step2_screen.dart';
+import 'package:blablacar_ru/features/trips/presentation/driver_trip_details_screen.dart';
 
 /// Screen: "Мои заказы" (My Orders)
 /// Allows the driver to view active and completed bookings,
@@ -9,12 +9,14 @@ import 'package:blablacar_ru/features/trips/presentation/driver_edit_trip_step2_
 class DriverMyOrdersScreen extends StatefulWidget {
   final bool showSavedToast;
   final bool showBottomNav;
+  final bool isEmptyState;
   final TripCreationDraft? draft;
 
   const DriverMyOrdersScreen({
     super.key,
     this.showSavedToast = false,
     this.showBottomNav = true,
+    this.isEmptyState = false,
     this.draft,
   });
 
@@ -47,10 +49,17 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
         );
   }
 
-  void _openEditScreen() async {
+  void _openTripDetails({
+    int bookedPassengersCount = 0,
+    bool isCompleted = false,
+  }) async {
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => DriverEditTripStep2Screen(draft: _draft),
+        builder: (_) => DriverTripDetailsScreen(
+          draft: _draft,
+          bookedPassengersCount: bookedPassengersCount,
+          isCompleted: isCompleted,
+        ),
       ),
     );
 
@@ -84,22 +93,24 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
                 // Segmented Tab Switcher ("Активные" / "Завершенные")
                 _buildTabSwitcher(),
 
-                // Scrollable Orders List
+                // Scrollable Orders List or Empty State
                 Expanded(
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(
-                      parent: BouncingScrollPhysics(),
-                    ),
-                    padding: const EdgeInsets.only(
-                      left: 16,
-                      right: 16,
-                      top: 4,
-                      bottom: 120, // space for bottom nav & toast
-                    ),
-                    children: _selectedTab == 0
-                        ? _buildActiveOrderCards()
-                        : _buildCompletedOrderCards(),
-                  ),
+                  child: widget.isEmptyState
+                      ? _buildEmptyState()
+                      : ListView(
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
+                          ),
+                          padding: const EdgeInsets.only(
+                            left: 16,
+                            right: 16,
+                            top: 4,
+                            bottom: 120, // space for bottom nav & toast
+                          ),
+                          children: _selectedTab == 0
+                              ? _buildActiveOrderCards()
+                              : _buildCompletedOrderCards(),
+                        ),
                 ),
               ],
             ),
@@ -235,13 +246,175 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
     );
   }
 
+  // MARK: - Empty State ("У вас пока нет поездок")
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          bottom: widget.showBottomNav ? 74 : 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Custom vector illustration matching Figma (90x80): car + calendar + X badge
+            SizedBox(
+              width: 96,
+              height: 84,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned(
+                    top: 6,
+                    left: 14,
+                    child: Icon(
+                      Icons.auto_awesome,
+                      size: 12,
+                      color: const Color(0xFF95969C).withValues(alpha: 0.7),
+                    ),
+                  ),
+                  Positioned(
+                    top: 2,
+                    right: 16,
+                    child: Icon(
+                      Icons.auto_awesome,
+                      size: 16,
+                      color: const Color(0xFF95969C).withValues(alpha: 0.6),
+                    ),
+                  ),
+                  Positioned(
+                    top: 12,
+                    right: 18,
+                    child: Transform.rotate(
+                      angle: 0.14,
+                      child: Container(
+                        width: 40,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F2F3),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: const Color(0xFF8E9096),
+                            width: 1.8,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.calendar_today_outlined,
+                          size: 22,
+                          color: Color(0xFF8E9096),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 8,
+                    left: 14,
+                    child: Container(
+                      width: 52,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F2F3),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.directions_car_outlined,
+                        size: 46,
+                        color: Color(0xFF8E9096),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 14,
+                    right: 12,
+                    child: Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: const Color(0xFF8E9096),
+                          width: 1.8,
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.close_rounded,
+                        size: 16,
+                        color: Color(0xFF8E9096),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'У вас пока нет поездок',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFF0C0C0C),
+                fontSize: 17,
+                fontFamily: 'Gilroy',
+                fontWeight: FontWeight.w700,
+                height: 1.29,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Создайте поездку, чтобы пассажиры могли найти ваш маршрут',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0x7F0C0C0C),
+                fontSize: 15,
+                fontFamily: 'Gilroy',
+                fontWeight: FontWeight.w400,
+                height: 1.33,
+              ),
+            ),
+            const SizedBox(height: 12),
+            InkWell(
+              onTap: _openCreateTripScreen,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1EB74D),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add_rounded, color: Colors.white, size: 16),
+                    SizedBox(width: 4),
+                    Text(
+                      'Создать заказ',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontFamily: 'Gilroy',
+                        fontWeight: FontWeight.w600,
+                        height: 1.38,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // MARK: - Active Order Cards
   List<Widget> _buildActiveOrderCards() {
     return [
-      // Card 1: Passenger Booking ("Место забронировано")
+      // Card 1: Active driver trip without passenger bookings yet (editable)
       _buildOrderCard(
         orderNumber: '1231',
-        badgeText: 'Место забронировано',
         startAddress: 'Улица Солнечная, дом 12',
         endAddress: 'Улица Лунная, дом 5',
         arrivalTime: 'Прибытие ~18:00',
@@ -252,27 +425,26 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
         ],
         dateTimeLabel: '16 мая, 12:00–15:00',
         priceLabel: '600 ₽',
-        onTap: _openEditScreen,
+        onTap: () => _openTripDetails(bookedPassengersCount: 0),
       ),
 
       const SizedBox(height: 12),
 
-      // Card 2: Parcel Booking ("Посылка забронирована")
+      // Card 2: Active driver trip with passenger/parcel responses ("3 отклика")
       _buildOrderCard(
         orderNumber: '1231',
-        badgeText: 'Посылка забронирована',
         startAddress: 'Улица Берёзовая, дом 10',
         endAddress: 'Улица Тихая, дом 7',
         parcelLabel: 'Посылка S',
-        driverFoundLabel: 'Найден водитель',
+        responsesCount: 3,
         dateTimeLabel: '16 мая, 12:00–15:00',
         priceLabel: '600 ₽',
-        onTap: _openEditScreen,
+        onTap: () => _openTripDetails(bookedPassengersCount: 3),
       ),
 
       const SizedBox(height: 12),
 
-      // Card 3: Additional active or completed item from mockup
+      // Card 3: Completed item preview matching mockup
       _buildOrderCard(
         orderNumber: '1231',
         badgeText: 'Завершен',
@@ -286,7 +458,7 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
         ],
         dateTimeLabel: '16 мая, 12:00–15:00',
         priceLabel: '600 ₽',
-        onTap: _openEditScreen,
+        onTap: () => _openTripDetails(isCompleted: true),
       ),
     ];
   }
@@ -307,7 +479,7 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
         ],
         dateTimeLabel: '16 мая, 12:00–15:00',
         priceLabel: '600 ₽',
-        onTap: _openEditScreen,
+        onTap: () => _openTripDetails(isCompleted: true),
       ),
     ];
   }
@@ -315,12 +487,13 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
   // MARK: - Generic Order Card Builder
   Widget _buildOrderCard({
     required String orderNumber,
-    required String badgeText,
+    String? badgeText,
     required String startAddress,
     required String endAddress,
     String? arrivalTime,
     String? parcelLabel,
     String? driverFoundLabel,
+    int responsesCount = 0,
     List<_OrderTag>? tags,
     required String dateTimeLabel,
     required String priceLabel,
@@ -359,26 +532,28 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
                       height: 1.33,
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: const Color(0xFF1EB74D),
-                        width: 1,
+                  if (badgeText != null && badgeText.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 4),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: const Color(0xFF1EB74D),
+                          width: 1,
+                        ),
+                        borderRadius: BorderRadius.circular(999),
                       ),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      badgeText,
-                      style: const TextStyle(
-                        color: Color(0xFF0C0C0C),
-                        fontSize: 13,
-                        fontFamily: 'Gilroy',
-                        fontWeight: FontWeight.w400,
-                        height: 1.38,
+                      child: Text(
+                        badgeText,
+                        style: const TextStyle(
+                          color: Color(0xFF0C0C0C),
+                          fontSize: 13,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w400,
+                          height: 1.38,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -472,6 +647,76 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
                     const SizedBox(height: 8),
                   ],
 
+                  // Responses Avatar Stack ("3 отклика") if present
+                  if (responsesCount > 0) ...[
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: responsesCount > 2 ? 68 : 48,
+                          height: 28,
+                          child: Stack(
+                            children: [
+                              Positioned(
+                                left: 0,
+                                child: _buildMiniAvatar(
+                                  bgColor: const Color(0xFFD6E4FF),
+                                  iconColor: const Color(0xFF2B4C7E),
+                                ),
+                              ),
+                              if (responsesCount >= 2)
+                                Positioned(
+                                  left: 20,
+                                  child: _buildMiniAvatar(
+                                    bgColor: const Color(0xFFFFE4D6),
+                                    iconColor: const Color(0xFF7E422B),
+                                  ),
+                                ),
+                              if (responsesCount > 2)
+                                Positioned(
+                                  left: 40,
+                                  child: Container(
+                                    width: 28,
+                                    height: 28,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: const Color(0xFFE4E5E6),
+                                        width: 1,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '+${responsesCount - 2}',
+                                      style: const TextStyle(
+                                        color: Color(0xFF0C0C0C),
+                                        fontSize: 13,
+                                        fontFamily: 'Gilroy',
+                                        fontWeight: FontWeight.w500,
+                                        height: 1.0,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          _formatResponsesCount(responsesCount),
+                          style: const TextStyle(
+                            color: Color(0xFF0C0C0C),
+                            fontSize: 15,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w400,
+                            height: 1.33,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
                   // Driver Avatar & Name if present
                   if (driverFoundLabel != null) ...[
                     Row(
@@ -562,6 +807,32 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildMiniAvatar({
+    required Color bgColor,
+    required Color iconColor,
+  }) {
+    return Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        color: bgColor,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 1.5),
+      ),
+      child: Icon(Icons.person, size: 16, color: iconColor),
+    );
+  }
+
+  String _formatResponsesCount(int count) {
+    final mod10 = count % 10;
+    final mod100 = count % 100;
+    if (mod10 == 1 && mod100 != 11) return '$count отклик';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return '$count отклика';
+    }
+    return '$count откликов';
   }
 
   // MARK: - Route Points Widget
@@ -723,32 +994,32 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
 
           // 2. Мои заказы (Active)
           _buildNavItem(
-            icon: Icons.assignment_outlined,
+            icon: Icons.inventory_2_rounded,
             label: 'Мои заказы',
             isActive: true,
           ),
 
-          // 3. Center Floating Action Button
+          // 3. Center Floating Action Button (48x48 rounded square, borderRadius 12)
           GestureDetector(
             onTap: _openCreateTripScreen,
             child: Container(
               width: 48,
               height: 48,
-              decoration: const BoxDecoration(
-                color: Color(0xFF1EB74D),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Color(0x281EB74D),
-                    blurRadius: 10,
-                    offset: Offset(0, 4),
+              decoration: ShapeDecoration(
+                color: const Color(0xFF1EB74D),
+                shape: RoundedRectangleBorder(
+                  side: const BorderSide(
+                    width: 3,
+                    strokeAlign: BorderSide.strokeAlignOutside,
+                    color: Color(0xFFF1F2F3),
                   ),
-                ],
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: const Icon(
                 Icons.add_rounded,
                 color: Colors.white,
-                size: 28,
+                size: 24,
               ),
             ),
           ),
@@ -783,17 +1054,17 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
         Icon(
           icon,
           size: 20,
-          color: isActive ? const Color(0xFF1EB74D) : const Color(0x7F0C0C0C),
+          color: isActive ? const Color(0xFF0C0C0C) : const Color(0x7F0C0C0C),
         ),
         const SizedBox(height: 2),
         Text(
           label,
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: isActive ? const Color(0xFF1EB74D) : const Color(0x7F0C0C0C),
+            color: isActive ? const Color(0xFF0C0C0C) : const Color(0x7F0C0C0C),
             fontSize: 10,
             fontFamily: 'Inter',
-            fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+            fontWeight: FontWeight.w500,
             height: 1.20,
           ),
         ),

@@ -1,0 +1,447 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/models/review_model.dart';
+import 'driver_vehicles_screen.dart';
+import 'passenger_profile_screen.dart';
+import 'profile_personal_data_screen.dart';
+
+/// Screen: "Мой профиль" (Driver / Passenger Profile Hub)
+class DriverProfileScreen extends StatelessWidget {
+  final String userName;
+  final String rating;
+  final int reviewsCount;
+  final int tripsCount;
+  final int unreadNotificationsCount;
+  final bool isDriverMode;
+  final VoidCallback? onSwitchRole;
+  final VoidCallback? onLogout;
+
+  const DriverProfileScreen({
+    super.key,
+    this.userName = 'Анастасия',
+    this.rating = '5,0',
+    this.reviewsCount = 0,
+    this.tripsCount = 120,
+    this.unreadNotificationsCount = 1,
+    this.isDriverMode = true,
+    this.onSwitchRole,
+    this.onLogout,
+  });
+
+  UserRatingSummary get _ratingSummary => UserRatingSummary(
+        averageRating: reviewsCount > 0
+            ? double.tryParse(rating.replaceAll(',', '.'))
+            : null,
+        reviewsCount: reviewsCount,
+      );
+
+  void _showComingSoon(BuildContext context, String title) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$title — скоро откроется'),
+        backgroundColor: const Color(0xFF1EB74D),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: const Color(0xFFF1F2F3),
+      child: Column(
+        children: [
+          // Header: "Мой профиль"
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF1F2F3),
+              border: Border(
+                bottom: BorderSide(
+                  color: Color(0xFFE4E5E6),
+                  width: 1,
+                ),
+              ),
+            ),
+            child: const Text(
+              'Мой профиль',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFF0C0C0C),
+                fontSize: 20,
+                fontFamily: 'Gilroy',
+                fontWeight: FontWeight.w700,
+                height: 1.20,
+              ),
+            ),
+          ),
+
+          // Scrollable Body
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.only(top: 16, bottom: 24),
+              child: Column(
+                children: [
+                  // Avatar (96x96)
+                  Container(
+                    width: 96,
+                    height: 96,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFE8F8ED),
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      userName.isNotEmpty ? userName[0].toUpperCase() : 'А',
+                      style: const TextStyle(
+                        color: Color(0xFF1EB74D),
+                        fontSize: 36,
+                        fontFamily: 'Gilroy',
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Name
+                  Text(
+                    userName,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Color(0xFF0C0C0C),
+                      fontSize: 20,
+                      fontFamily: 'Gilroy',
+                      fontWeight: FontWeight.w700,
+                      height: 1.20,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+
+                  // Rating + Trips count
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.star_rounded,
+                        size: 16,
+                        color: Color(0xFFFFB800),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _ratingSummary.hasReviews
+                            ? _ratingSummary.formattedRating
+                            : '5 звёзд, нет отзывов',
+                        style: const TextStyle(
+                          color: Color(0xFF0C0C0C),
+                          fontSize: 15,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w400,
+                          height: 1.33,
+                        ),
+                      ),
+                      Container(
+                        width: 3,
+                        height: 3,
+                        margin: const EdgeInsets.symmetric(horizontal: 6),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF0C0C0C),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      Text(
+                        '$tripsCount поездок',
+                        style: const TextStyle(
+                          color: Color(0xFF0C0C0C),
+                          fontSize: 15,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w400,
+                          height: 1.33,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Menu Items
+                  _ProfileMenuTile(
+                    icon: Icons.badge_rounded,
+                    title: isDriverMode
+                        ? 'Перейти в режим пассажира'
+                        : 'Перейти в режим водителя',
+                    onTap: onSwitchRole ??
+                        () => _showComingSoon(context, 'Смена режима'),
+                  ),
+                  const SizedBox(height: 10),
+                  _ProfileMenuTile(
+                    icon: Icons.account_circle_rounded,
+                    title: 'Личные данные',
+                    subtitle: 'Имя, фото',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ProfilePersonalDataScreen(
+                            initialName: userName,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  if (isDriverMode) ...[
+                    _ProfileMenuTile(
+                      icon: Icons.directions_car_rounded,
+                      title: 'Транспортные средства',
+                      subtitle: 'Информация о ТС пользователя',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const DriverVehiclesScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  _ProfileMenuTile(
+                    icon: Icons.map_rounded,
+                    title: 'Сохраненные маршруты',
+                    subtitle: 'Избранные адреса и поездки',
+                    onTap: () =>
+                        _showComingSoon(context, 'Сохраненные маршруты'),
+                  ),
+                  const SizedBox(height: 10),
+                  _ProfileMenuTile(
+                    icon: Icons.assignment_rounded,
+                    title: 'История заказов',
+                    subtitle: 'Прошлые поездки и детали',
+                    onTap: () => _showComingSoon(context, 'История заказов'),
+                  ),
+                  const SizedBox(height: 10),
+                  _ProfileMenuTile(
+                    icon: Icons.error_rounded,
+                    title: 'Жалобы',
+                    subtitle: 'Список жалоб',
+                    onTap: () => _showComingSoon(context, 'Жалобы'),
+                  ),
+                  const SizedBox(height: 10),
+                  _ProfileMenuTile(
+                    icon: Icons.notifications_rounded,
+                    title: 'Уведомления',
+                    subtitle: 'Push-уведомления',
+                    badgeCount: unreadNotificationsCount,
+                    onTap: () => _showComingSoon(context, 'Уведомления'),
+                  ),
+                  const SizedBox(height: 10),
+                  _ProfileMenuTile(
+                    icon: Icons.account_balance_wallet_rounded,
+                    title: 'Способ оплаты',
+                    subtitle: 'Карты и способы оплаты',
+                    onTap: () => _showComingSoon(context, 'Способ оплаты'),
+                  ),
+                  const SizedBox(height: 10),
+                  _ProfileMenuTile(
+                    icon: Icons.help_center_rounded,
+                    title: 'Частые вопросы',
+                    onTap: () => _showComingSoon(context, 'Частые вопросы'),
+                  ),
+                  const SizedBox(height: 10),
+                  _ProfileMenuTile(
+                    icon: Icons.info_rounded,
+                    title: 'О приложении',
+                    subtitle: 'Версия, информация',
+                    onTap: () => _showComingSoon(context, 'О приложении'),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Logout Button
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton.icon(
+                        onPressed: () async {
+                          final confirmed = await showLogoutConfirmDialog(
+                            context,
+                          );
+                          if (confirmed == true && context.mounted) {
+                            if (onLogout != null) {
+                              onLogout!();
+                            } else {
+                              _showComingSoon(context, 'Выйти из аккаунта');
+                            }
+                          }
+                        },
+                        icon: const Icon(
+                          Icons.logout_rounded,
+                          size: 18,
+                          color: Colors.white,
+                        ),
+                        label: const Text(
+                          'Выйти из аккаунта',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w600,
+                            height: 1.33,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1EB74D),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileMenuTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final int badgeCount;
+  final VoidCallback onTap;
+
+  const _ProfileMenuTile({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.badgeCount = 0,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              // Circular grey icon container (48x48)
+              Container(
+                width: 48,
+                height: 48,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF3F3F3),
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  icon,
+                  size: 24,
+                  color: const Color(0xFF7B7C82),
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // Title + optional badge + optional subtitle
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            style: const TextStyle(
+                              color: Color(0xFF0C0C0C),
+                              fontSize: 15,
+                              fontFamily: 'Gilroy',
+                              fontWeight: FontWeight.w600,
+                              height: 1.33,
+                            ),
+                          ),
+                        ),
+                        if (badgeCount > 0) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1EB74D),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '$badgeCount',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontFamily: 'Gilroy',
+                                fontWeight: FontWeight.w600,
+                                height: 1.18,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle!,
+                        style: const TextStyle(
+                          color: Color(0x7F0C0C0C),
+                          fontSize: 15,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w400,
+                          height: 1.33,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+
+              // Right bordered chevron button (38x38)
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: const Color(0xFFE4E5E6),
+                    width: 1,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: Color(0xFF0C0C0C),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

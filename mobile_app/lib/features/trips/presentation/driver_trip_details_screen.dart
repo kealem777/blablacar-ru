@@ -1,0 +1,1865 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:blablacar_ru/features/trips/domain/trip_creation_draft.dart';
+import 'package:blablacar_ru/features/trips/presentation/driver_booking_request_screen.dart';
+import 'package:blablacar_ru/features/trips/presentation/driver_create_trip_step2_screen.dart';
+import 'package:blablacar_ru/features/trips/presentation/driver_edit_trip_step2_screen.dart';
+import 'package:blablacar_ru/features/trips/presentation/driver_passenger_profile_screen.dart';
+
+/// Screen: "Поездка" (Driver Trip Details)
+/// Displays route with collapsible stops, pricing breakdown, date/seats,
+/// extra services, driver & vehicle card, edit menu (strictly before first
+/// passenger joins), seats editor, and trip cancellation with 2/30-day ban rule.
+class DriverTripDetailsScreen extends StatefulWidget {
+  final TripCreationDraft draft;
+  final int bookedPassengersCount;
+  final int totalSeats;
+  final int cancellationsLast30Days;
+  final bool isCompleted;
+
+  const DriverTripDetailsScreen({
+    super.key,
+    required this.draft,
+    this.bookedPassengersCount = 0,
+    this.totalSeats = 24,
+    this.cancellationsLast30Days = 0,
+    this.isCompleted = false,
+  });
+
+  @override
+  State<DriverTripDetailsScreen> createState() =>
+      _DriverTripDetailsScreenState();
+}
+
+class _DriverTripDetailsScreenState extends State<DriverTripDetailsScreen> {
+  bool _stopsExpanded = true;
+  bool _showMenu = false;
+  bool _passengerIntakeClosed = false;
+  bool _showSavedToast = false;
+  String _toastMessage = 'Изменения сохранены';
+  late int _totalSeats;
+  late int _availableSeats;
+  late int _cancellationsCount;
+  bool _driverBlocked30Days = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _totalSeats = widget.totalSeats;
+    _availableSeats =
+        (_totalSeats - widget.bookedPassengersCount).clamp(0, _totalSeats);
+    _cancellationsCount = widget.cancellationsLast30Days;
+  }
+
+  bool get _canEditTrip =>
+      !widget.isCompleted && widget.bookedPassengersCount == 0;
+
+  void _openEditTrip() async {
+    setState(() => _showMenu = false);
+
+    if (!_canEditTrip) {
+      _showEditUnavailableBottomSheet();
+      return;
+    }
+
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => DriverEditTripStep2Screen(draft: widget.draft),
+      ),
+    );
+
+    if (saved == true && mounted) {
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  void _showEditUnavailableBottomSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFFF1F2F3),
+      barrierColor: const Color(0x660C0C0C),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 43,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFCACBCE),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Редактирование недоступно',
+                  style: TextStyle(
+                    color: Color(0xFF0C0C0C),
+                    fontSize: 17,
+                    fontFamily: 'Gilroy',
+                    fontWeight: FontWeight.w700,
+                    height: 1.29,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'К поездке уже присоединились пассажиры. Маршрут, время и стоимость изменить нельзя',
+                  style: TextStyle(
+                    color: Color(0x7F0C0C0C),
+                    fontSize: 15,
+                    fontFamily: 'Gilroy',
+                    fontWeight: FontWeight.w400,
+                    height: 1.33,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                InkWell(
+                  onTap: () => Navigator.pop(ctx),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: double.infinity,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: const Color(0xFF1EB74D),
+                        width: 1,
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Text(
+                      'Понятно',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Color(0xFF1EB74D),
+                        fontSize: 15,
+                        fontFamily: 'Gilroy',
+                        fontWeight: FontWeight.w600,
+                        height: 1.33,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showEditSeatsSheet() {
+    if (widget.isCompleted) return;
+    int tempSeats = _totalSeats;
+    final minSeats = widget.bookedPassengersCount.clamp(1, 50);
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFFF1F2F3),
+      barrierColor: const Color(0x660C0C0C),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final changed = tempSeats != _totalSeats;
+            return SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 43,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFCACBCE),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
+                        'Количество мест',
+                        style: TextStyle(
+                          color: Color(0xFF0C0C0C),
+                          fontSize: 17,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w700,
+                          height: 1.29,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // White card matching Figma
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: SizedBox(
+                        height: 52,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Количество мест:',
+                              style: TextStyle(
+                                color: Color(0xFF0C0C0C),
+                                fontSize: 15,
+                                fontFamily: 'Gilroy',
+                                fontWeight: FontWeight.w400,
+                                height: 1.33,
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                InkWell(
+                                  onTap: tempSeats > minSeats
+                                      ? () => setModalState(() => tempSeats--)
+                                      : null,
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Container(
+                                    width: 40,
+                                    height: 40,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: const Color(0xFFE4E5E6),
+                                        width: 1,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(
+                                      Icons.remove_circle_rounded,
+                                      size: 24,
+                                      color: tempSeats > minSeats
+                                          ? const Color(0xFF0C0C0C)
+                                          : const Color(0xFF83848A),
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: 72,
+                                  child: Text(
+                                    '$tempSeats',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Color(0xFF0C0C0C),
+                                      fontSize: 15,
+                                      fontFamily: 'Gilroy',
+                                      fontWeight: FontWeight.w400,
+                                      height: 1.33,
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: tempSeats < 50
+                                      ? () => setModalState(() => tempSeats++)
+                                      : null,
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Container(
+                                    width: 40,
+                                    height: 40,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: const Color(0xFFE4E5E6),
+                                        width: 1,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(
+                                      Icons.add_circle_rounded,
+                                      size: 24,
+                                      color: tempSeats < 50
+                                          ? const Color(0xFF0C0C0C)
+                                          : const Color(0xFFCACBCE),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Save button (grey outline when unchanged, green when changed)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: InkWell(
+                        onTap: changed
+                            ? () {
+                                setState(() {
+                                  _totalSeats = tempSeats;
+                                  _availableSeats =
+                                      (_totalSeats - widget.bookedPassengersCount)
+                                          .clamp(0, _totalSeats);
+                                  _toastMessage = 'Изменения сохранены';
+                                  _showSavedToast = true;
+                                });
+                                Navigator.pop(ctx);
+                              }
+                            : null,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          width: double.infinity,
+                          height: 48,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: changed
+                                ? const Color(0xFF1EB74D)
+                                : Colors.transparent,
+                            border: changed
+                                ? null
+                                : Border.all(
+                                    color: const Color(0xFFE4E5E6),
+                                    width: 1,
+                                  ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            'Сохранить',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: changed
+                                  ? Colors.white
+                                  : const Color(0xFF95969C),
+                              fontSize: 15,
+                              fontFamily: 'Gilroy',
+                              fontWeight: FontWeight.w600,
+                              height: 1.33,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _onRepeatTripPressed() {
+    final repeatedDraft = TripCreationDraft(
+      vehicleType: widget.draft.vehicleType,
+      departurePoint: widget.draft.departurePoint,
+      destinationPoint: widget.draft.destinationPoint,
+      intermediateStops: List<String>.from(widget.draft.intermediateStops),
+      passengerSeats: widget.draft.passengerSeats,
+      basePrice: widget.draft.basePrice,
+      boardingMinPrice: widget.draft.boardingMinPrice,
+      stopPrices: Map<String, double>.from(widget.draft.stopPrices),
+      selectedCar: widget.draft.selectedCar,
+      selectedVehicle: widget.draft.selectedVehicle,
+      hasChildSeat: widget.draft.hasChildSeat,
+      allowsPets: widget.draft.allowsPets,
+      allowsLuggage: widget.draft.allowsLuggage,
+      allowsParcel: widget.draft.allowsParcel,
+      parcelSize: widget.draft.parcelSize,
+      bookingType: widget.draft.bookingType,
+    );
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DriverCreateTripStep2Screen(draft: repeatedDraft),
+      ),
+    );
+  }
+
+  void _onCancelTripPressed() {
+    final hasPassengers = widget.bookedPassengersCount > 0;
+    final nextCancelCount = hasPassengers ? _cancellationsCount + 1 : 0;
+    final willTriggerBan = hasPassengers && nextCancelCount >= 2;
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Text(
+            hasPassengers
+                ? 'Нарушение правил сообщества'
+                : 'Отменить поездку?',
+            style: const TextStyle(
+              color: Color(0xFF0C0C0C),
+              fontSize: 18,
+              fontFamily: 'Gilroy',
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          content: Text(
+            willTriggerBan
+                ? 'К поездке уже присоединились пассажиры. Это ваша 2-я отмена за 30 дней — аккаунт водителя будет автоматически заблокирован на 30 дней (информация передаётся администратору).'
+                : hasPassengers
+                    ? 'К поездке уже присоединился пассажир. При отмене вы получите предупреждение о нарушении правил сообщества. При 2 отменах за 30 дней аккаунт блокируется на 30 дней.'
+                    : 'Вы уверены, что хотите отменить и удалить эту поездку? Пассажиры ещё не присоединились, штрафов не будет.',
+            style: const TextStyle(
+              color: Color(0xFF61636B),
+              fontSize: 14,
+              fontFamily: 'Gilroy',
+              height: 1.4,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text(
+                'Назад',
+                style: TextStyle(
+                  color: Color(0xFF0C0C0C),
+                  fontFamily: 'Gilroy',
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEB4244),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: () {
+                Navigator.pop(ctx);
+                setState(() {
+                  if (hasPassengers) {
+                    _cancellationsCount = nextCancelCount;
+                    if (_cancellationsCount >= 2) {
+                      _driverBlocked30Days = true;
+                    }
+                  }
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      _driverBlocked30Days
+                          ? 'Поездка отменена. Водитель заблокирован на 30 дней (2 отмены за 30 дней).'
+                          : hasPassengers
+                              ? 'Поездка отменена. Вынесено предупреждение о нарушении правил сообщества.'
+                              : 'Поездка отменена',
+                    ),
+                    backgroundColor: const Color(0xFFEB4244),
+                  ),
+                );
+                Navigator.of(context).pop(true);
+              },
+              child: const Text(
+                'Отменить поездку',
+                style: TextStyle(
+                  fontFamily: 'Gilroy',
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stops = widget.draft.intermediateStops.isNotEmpty
+        ? widget.draft.intermediateStops
+        : const ['Улица Ленина, дом 5', 'Улица Пушкина, дом 10'];
+    final startPoint = widget.draft.departurePoint.isNotEmpty
+        ? widget.draft.departurePoint
+        : 'Улица Солнечная, дом 1';
+    final endPoint = widget.draft.destinationPoint.isNotEmpty
+        ? widget.draft.destinationPoint
+        : 'Улица Лунная, дом 2';
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: const Color(0xFFF1F2F3),
+      ),
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF1F2F3),
+        body: SafeArea(
+          child: Stack(
+            children: [
+              Column(
+                children: [
+                  // Header
+                  _buildHeader(),
+
+                  // Scrollable body
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () {
+                        if (_showMenu) setState(() => _showMenu = false);
+                      },
+                      child: SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.only(bottom: 100),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 8),
+                            // Section Title: "Маршрут"
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 16),
+                              child: Text(
+                                'Маршрут',
+                                style: TextStyle(
+                                  color: Color(0xFF0C0C0C),
+                                  fontSize: 15,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.33,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+
+                            // Card 1: Route & Pricing breakdown
+                            _buildRouteAndPricingCard(
+                              startPoint: startPoint,
+                              stops: stops,
+                              endPoint: endPoint,
+                            ),
+                            const SizedBox(height: 12),
+
+                            // Card 2: Date, Seats, Arrival, Options
+                            _buildDetailsCard(),
+
+                            // Section: "Пассажиры" (when passengers have booked / responded)
+                            if (widget.bookedPassengersCount > 0) ...[
+                              const SizedBox(height: 20),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 16),
+                                child: Text(
+                                  'Пассажиры',
+                                  style: TextStyle(
+                                    color: Color(0xFF0C0C0C),
+                                    fontSize: 15,
+                                    fontFamily: 'Gilroy',
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.33,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              _buildPassengersCard(),
+                            ],
+
+                            const SizedBox(height: 20),
+
+                            // Section Title: "Водитель"
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 16),
+                              child: Text(
+                                'Водитель',
+                                style: TextStyle(
+                                  color: Color(0xFF0C0C0C),
+                                  fontSize: 15,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.33,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+
+                            // Card 3: Driver & Vehicle Card
+                            _buildDriverCard(),
+                            const SizedBox(height: 12),
+
+                            // Card 4: Full Trip Price Summary
+                            _buildFullPriceCard(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+
+              // Dropdown Menu: 3 actions matching Figma
+              if (_showMenu)
+                Positioned(
+                  right: 16,
+                  top: 56,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: Container(
+                      width: 295,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFFF1F2F3),
+                          width: 1,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x330C0C0D),
+                            blurRadius: 40,
+                            offset: Offset(0, 16),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // 1. Изменить количество мест
+                          InkWell(
+                            onTap: () {
+                              setState(() => _showMenu = false);
+                              _showEditSeatsSheet();
+                            },
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: const BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: Color(0xFFE4E5E6),
+                                    width: 1,
+                                  ),
+                                ),
+                              ),
+                              child: const Row(
+                                children: [
+                                  Icon(
+                                    Icons.event_seat_rounded,
+                                    size: 18,
+                                    color: Color(0xFF0C0C0C),
+                                  ),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Изменить количество мест',
+                                      style: TextStyle(
+                                        color: Color(0xFF0C0C0C),
+                                        fontSize: 17,
+                                        fontFamily: 'Inter',
+                                        fontWeight: FontWeight.w400,
+                                        height: 1.29,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          // 2. Редактировать
+                          InkWell(
+                            onTap: _openEditTrip,
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: const BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: Color(0xFFE4E5E6),
+                                    width: 1,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.edit_rounded,
+                                    size: 18,
+                                    color: _canEditTrip
+                                        ? const Color(0xFF0C0C0C)
+                                        : const Color(0xFF95969C),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Редактировать',
+                                      style: TextStyle(
+                                        color: _canEditTrip
+                                            ? const Color(0xFF0C0C0C)
+                                            : const Color(0xFF95969C),
+                                        fontSize: 17,
+                                        fontFamily: 'Inter',
+                                        fontWeight: FontWeight.w400,
+                                        height: 1.29,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          // 3. Передать пассажиров (shown when passengers exist)
+                          if (widget.bookedPassengersCount > 0)
+                            InkWell(
+                              onTap: () {
+                                setState(() => _showMenu = false);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                        'Запрос на передачу пассажиров другому водителю'),
+                                    backgroundColor: Color(0xFF1EB74D),
+                                  ),
+                                );
+                              },
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: const BoxDecoration(
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: Color(0xFFE4E5E6),
+                                      width: 1,
+                                    ),
+                                  ),
+                                ),
+                                child: const Row(
+                                  children: [
+                                    Icon(
+                                      Icons.groups_rounded,
+                                      size: 18,
+                                      color: Color(0xFF0C0C0C),
+                                    ),
+                                    SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Передать пассажиров',
+                                        style: TextStyle(
+                                          color: Color(0xFF0C0C0C),
+                                          fontSize: 17,
+                                          fontFamily: 'Inter',
+                                          fontWeight: FontWeight.w400,
+                                          height: 1.29,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+
+                          // 4. Завершить приём пассажиров
+                          InkWell(
+                            onTap: () {
+                              setState(() {
+                                _showMenu = false;
+                                _passengerIntakeClosed = true;
+                                _availableSeats = 0;
+                              });
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Приём пассажиров завершён'),
+                                  backgroundColor: Color(0xFF1EB74D),
+                                ),
+                              );
+                            },
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.person_remove_rounded,
+                                    size: 18,
+                                    color: _passengerIntakeClosed
+                                        ? const Color(0xFF95969C)
+                                        : const Color(0xFF0C0C0C),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Завершить приём пассажиров',
+                                      style: TextStyle(
+                                        color: _passengerIntakeClosed
+                                            ? const Color(0xFF95969C)
+                                            : const Color(0xFF0C0C0C),
+                                        fontSize: 17,
+                                        fontFamily: 'Inter',
+                                        fontWeight: FontWeight.w400,
+                                        height: 1.29,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+              // Sticky Bottom Action Button:
+              // Completed trip -> green "Повторить поездку"
+              // Active trip -> red "Отменить поездку"
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  color: const Color(0xFFF1F2F3),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: InkWell(
+                    onTap: widget.isCompleted
+                        ? _onRepeatTripPressed
+                        : _onCancelTripPressed,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: double.infinity,
+                      height: 48,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: widget.isCompleted
+                            ? const Color(0xFF1EB74D)
+                            : const Color(0xFFEB4244),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        widget.isCompleted
+                            ? 'Повторить поездку'
+                            : 'Отменить поездку',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w600,
+                          height: 1.33,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // Floating Saved Toast ("Изменения сохранены") matching Figma
+              if (_showSavedToast)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 16,
+                  child: Container(
+                    height: 48,
+                    padding: const EdgeInsets.only(left: 12, right: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1EB74D),
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x3D31C455),
+                          blurRadius: 16,
+                          offset: Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.check_circle_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _toastMessage,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontFamily: 'Gilroy',
+                              fontWeight: FontWeight.w400,
+                              height: 1.38,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () =>
+                              setState(() => _showSavedToast = false),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // MARK: - Header
+  Widget _buildHeader() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      color: const Color(0xFFF1F2F3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Back Button
+          GestureDetector(
+            onTap: () => Navigator.of(context).pop(),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.chevron_left_rounded,
+                color: Color(0xFF0C0C0C),
+                size: 24,
+              ),
+            ),
+          ),
+
+          // Title
+          const Text(
+            'Поездка',
+            style: TextStyle(
+              color: Color(0xFF0C0C0C),
+              fontSize: 20,
+              fontFamily: 'Gilroy',
+              fontWeight: FontWeight.w700,
+              height: 1.20,
+            ),
+          ),
+
+          // Overflow Menu Button ("...")
+          GestureDetector(
+            onTap: () => setState(() => _showMenu = !_showMenu),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: const BoxDecoration(
+                color: Color(0xFFF7F7F8),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.more_horiz_rounded,
+                color: Color(0xFF0C0C0C),
+                size: 22,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // MARK: - Card 1: Route & Pricing Breakdown
+  Widget _buildRouteAndPricingCard({
+    required String startPoint,
+    required List<String> stops,
+    required String endPoint,
+  }) {
+    final price = widget.draft.basePrice > 0 ? widget.draft.basePrice : 600.0;
+    const commission = 50.0;
+    final driverNet = (price - commission).clamp(0, double.infinity);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Start point
+          _buildPointRow(
+            indicator: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: const Color(0xFF0C0C0C),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            label: startPoint,
+            fontSize: 15,
+          ),
+
+          // Collapsible stops pill
+          if (stops.isNotEmpty) ...[
+            _buildDashedConnector(),
+            Row(
+              children: [
+                SizedBox(
+                  width: 10,
+                  child: Center(
+                    child: Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: Color(0x7F0C0C0C),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => setState(() => _stopsExpanded = !_stopsExpanded),
+                  child: Container(
+                    height: 24,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: const Color(0xFF1EB74D),
+                        width: 1,
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${stops.length} ${_pluralStops(stops.length)}',
+                          style: const TextStyle(
+                            color: Color(0xFF1EB74D),
+                            fontSize: 11,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          _stopsExpanded
+                              ? Icons.keyboard_arrow_down_rounded
+                              : Icons.keyboard_arrow_right_rounded,
+                          size: 14,
+                          color: const Color(0xFF1EB74D),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            // Expanded intermediate stops
+            if (_stopsExpanded)
+              for (final stop in stops) ...[
+                _buildDashedConnector(),
+                _buildPointRow(
+                  indicator: SizedBox(
+                    width: 10,
+                    child: Center(
+                      child: Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          color: Color(0x7F0C0C0C),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  ),
+                  label: stop,
+                  fontSize: 13,
+                ),
+              ],
+          ],
+
+          _buildDashedConnector(),
+
+          // End point
+          _buildPointRow(
+            indicator: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                border: Border.all(color: const Color(0xFF0C0C0C), width: 2),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            label: endPoint,
+            fontSize: 15,
+          ),
+
+          const SizedBox(height: 12),
+
+          // Row: Стоимость + Комиссия
+          Row(
+            children: [
+              Expanded(
+                child: _buildStatBox(
+                  title: 'Стоимость',
+                  value: '${price.toStringAsFixed(0)} ₽',
+                ),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: _buildStatBox(
+                  title: 'Комиссия',
+                  value: '${commission.toStringAsFixed(0)} ₽',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Row: К оплате водителю
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFE4E5E6), width: 1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'К оплате водителю',
+                  style: TextStyle(
+                    color: Color(0xFF0C0C0C),
+                    fontSize: 15,
+                    fontFamily: 'Gilroy',
+                    fontWeight: FontWeight.w400,
+                    height: 1.33,
+                  ),
+                ),
+                Text(
+                  '${driverNet.toStringAsFixed(0)} ₽',
+                  style: const TextStyle(
+                    color: Color(0xFF0C0C0C),
+                    fontSize: 17,
+                    fontFamily: 'Gilroy',
+                    fontWeight: FontWeight.w700,
+                    height: 1.29,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // MARK: - Card 2: Date, Seats, Options
+  Widget _buildDetailsCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _buildStatBox(
+                  title: 'Дата и время',
+                  value: '15 мая, 08:00',
+                ),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: GestureDetector(
+                  onTap: _showEditSeatsSheet,
+                  child: _buildStatBox(
+                    title: 'Мест для пассажиров',
+                    value: '$_availableSeats из $_totalSeats',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Arrival time
+          const Row(
+            children: [
+              Icon(Icons.access_time_rounded,
+                  size: 15, color: Color(0xFF61636B)),
+              SizedBox(width: 6),
+              Text(
+                'Прибытие ~18:00',
+                style: TextStyle(
+                  color: Color(0xFF0C0C0C),
+                  fontSize: 15,
+                  fontFamily: 'Gilroy',
+                  fontWeight: FontWeight.w400,
+                  height: 1.33,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Luggage & Pets
+          const Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.work_outline_rounded,
+                      size: 15, color: Color(0xFF61636B)),
+                  SizedBox(width: 4),
+                  Text(
+                    'С багажом',
+                    style: TextStyle(
+                      color: Color(0xFF0C0C0C),
+                      fontSize: 15,
+                      fontFamily: 'Gilroy',
+                      fontWeight: FontWeight.w400,
+                      height: 1.33,
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.pets_rounded, size: 15, color: Color(0xFF61636B)),
+                  SizedBox(width: 4),
+                  Text(
+                    'С животными',
+                    style: TextStyle(
+                      color: Color(0xFF0C0C0C),
+                      fontSize: 15,
+                      fontFamily: 'Gilroy',
+                      fontWeight: FontWeight.w400,
+                      height: 1.33,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Parcel row: "С посылкой • S, M • 2 из 3"
+          Row(
+            children: [
+              const Icon(Icons.inventory_2_outlined,
+                  size: 15, color: Color(0xFF61636B)),
+              const SizedBox(width: 4),
+              const Text(
+                'С посылкой',
+                style: TextStyle(
+                  color: Color(0xFF0C0C0C),
+                  fontSize: 15,
+                  fontFamily: 'Gilroy',
+                  fontWeight: FontWeight.w400,
+                  height: 1.33,
+                ),
+              ),
+              _buildSmallDot(),
+              const Text(
+                'S, M',
+                style: TextStyle(
+                  color: Color(0xFF0C0C0C),
+                  fontSize: 15,
+                  fontFamily: 'Gilroy',
+                  fontWeight: FontWeight.w600,
+                  height: 1.33,
+                ),
+              ),
+              _buildSmallDot(),
+              const Text(
+                '2 из 3',
+                style: TextStyle(
+                  color: Color(0xFF0C0C0C),
+                  fontSize: 15,
+                  fontFamily: 'Gilroy',
+                  fontWeight: FontWeight.w600,
+                  height: 1.33,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // MARK: - Passengers Card ("Пассажиры")
+  Widget _buildPassengersCard() {
+    final mockPassengers = [
+      const _TripPassengerItem(
+        name: 'Виктор О.',
+        rating: '4.5',
+        tripsCount: 120,
+        isConfirmed: false,
+        statusLabel: 'Подтвердите бронь',
+        statusColor: Color(0xFFEB4244),
+      ),
+      const _TripPassengerItem(
+        name: 'Анна К.',
+        rating: '4.9',
+        tripsCount: 34,
+        isConfirmed: false,
+        statusLabel: 'Не подтвержден',
+        statusColor: Color(0xFFDBB109),
+      ),
+      const _TripPassengerItem(
+        name: 'Дмитрий С.',
+        rating: '5.0',
+        tripsCount: 9,
+        isConfirmed: true,
+        statusLabel: 'Ожидает оплаты',
+        statusColor: Color(0xFF1EB74D),
+      ),
+    ];
+
+    final visibleList =
+        mockPassengers.take(widget.bookedPassengersCount.clamp(1, 3)).toList();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          for (int i = 0; i < visibleList.length; i++) ...[
+            if (i > 0) const SizedBox(height: 16),
+            InkWell(
+              onTap: () => _showPassengerProfileSheet(visibleList[i]),
+              borderRadius: BorderRadius.circular(8),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFE4E5E6),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.person,
+                      size: 22,
+                      color: Color(0xFF61636B),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                visibleList[i].name,
+                                style: const TextStyle(
+                                  color: Color(0xFF0C0C0C),
+                                  fontSize: 15,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.33,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (visibleList[i].statusLabel != null) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                visibleList[i].statusLabel!,
+                                style: TextStyle(
+                                  color: visibleList[i].statusColor ??
+                                      const Color(0xFFDBB109),
+                                  fontSize: 13,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w400,
+                                  height: 1.38,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.star_rounded,
+                              size: 16,
+                              color: Color(0xFFFFB800),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              visibleList[i].rating,
+                              style: const TextStyle(
+                                color: Color(0xFF61636B),
+                                fontSize: 15,
+                                fontFamily: 'Gilroy',
+                                fontWeight: FontWeight.w400,
+                                height: 1.33,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: Color(0xFF0C0C0C),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showPassengerProfileSheet(_TripPassengerItem passenger) async {
+    if (!passenger.isConfirmed) {
+      final result = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => DriverBookingRequestScreen(
+            passengerName: passenger.name,
+            passengerRating: passenger.rating,
+            passengerTripsCount: passenger.tripsCount,
+            availableSeats: _availableSeats,
+            totalSeats: _totalSeats,
+            pricePerSeat:
+                widget.draft.basePrice > 0 ? widget.draft.basePrice : 600,
+          ),
+        ),
+      );
+      if (!mounted || result == null) return;
+      setState(() {
+        _toastMessage = result ? 'Бронь подтверждена' : 'Бронь отклонена';
+        _showSavedToast = true;
+      });
+      Future.delayed(const Duration(seconds: 3), () {
+        if (mounted) {
+          setState(() => _showSavedToast = false);
+        }
+      });
+      return;
+    }
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DriverPassengerProfileScreen(
+          name: passenger.name,
+          rating: passenger.rating.replaceAll('.', ','),
+          tripsCount: passenger.tripsCount,
+          showContactInfo: passenger.isConfirmed,
+          showChatButton: passenger.isConfirmed,
+          pickupPoint: passenger.isConfirmed
+              ? (widget.draft.departurePoint.isNotEmpty
+                  ? widget.draft.departurePoint
+                  : 'Улица Солнечная, дом 1')
+              : null,
+          dropoffPoint: passenger.isConfirmed
+              ? (widget.draft.destinationPoint.isNotEmpty
+                  ? widget.draft.destinationPoint
+                  : 'Улица Лунная, дом 2')
+              : null,
+        ),
+      ),
+    );
+  }
+
+  // MARK: - Card 3: Driver & Vehicle Card
+  Widget _buildDriverCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Driver profile row
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE4E5E6),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.person,
+                  size: 22,
+                  color: Color(0xFF61636B),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Виктор О.',
+                      style: TextStyle(
+                        color: Color(0xFF0C0C0C),
+                        fontSize: 15,
+                        fontFamily: 'Gilroy',
+                        fontWeight: FontWeight.w600,
+                        height: 1.33,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 16,
+                          color: Color(0xFFFFB800),
+                        ),
+                        const SizedBox(width: 4),
+                        const Text(
+                          '4.5',
+                          style: TextStyle(
+                            color: Color(0xFF61636B),
+                            fontSize: 15,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                        _buildSmallDot(),
+                        const Text(
+                          '127 поездок',
+                          style: TextStyle(
+                            color: Color(0xFF61636B),
+                            fontSize: 15,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: const Color(0xFFE4E5E6),
+                    width: 1,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: Color(0xFF0C0C0C),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // Vehicle photo
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              width: double.infinity,
+              height: 150,
+              color: const Color(0xFFF1F2F3),
+              child: Image.asset(
+                widget.draft.vehicleType == TripVehicleType.bus
+                    ? 'assets/images/bus_gazelle_green.png'
+                    : 'assets/images/car_largus_green.png',
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Center(
+                  child: Icon(
+                    Icons.directions_bus_rounded,
+                    size: 56,
+                    color: Color(0xFF95969C),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Vehicle model & License plate
+          Row(
+            children: [
+              const Icon(
+                Icons.directions_bus_outlined,
+                size: 16,
+                color: Color(0xFF0C0C0C),
+              ),
+              const SizedBox(width: 4),
+              const Text(
+                'Solaris StarLiner',
+                style: TextStyle(
+                  color: Color(0xFF0C0C0C),
+                  fontSize: 15,
+                  fontFamily: 'Gilroy',
+                  fontWeight: FontWeight.w400,
+                  height: 1.33,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: const Color(0xFF0C0C0C),
+                    width: 1,
+                  ),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: const Text(
+                  '7841HX-7',
+                  style: TextStyle(
+                    color: Color(0xFF0C0C0C),
+                    fontSize: 15,
+                    fontFamily: 'Gilroy',
+                    fontWeight: FontWeight.w400,
+                    height: 1.33,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // MARK: - Card 4: Price Summary
+  Widget _buildFullPriceCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Стоимость поездки',
+                style: TextStyle(
+                  color: Color(0xFF0C0C0C),
+                  fontSize: 15,
+                  fontFamily: 'Gilroy',
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+              Text(
+                '1200 ₽',
+                style: TextStyle(
+                  color: Color(0xFF0C0C0C),
+                  fontSize: 15,
+                  fontFamily: 'Gilroy',
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Между остановками',
+                style: TextStyle(
+                  color: Color(0xFF0C0C0C),
+                  fontSize: 15,
+                  fontFamily: 'Gilroy',
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+              Text(
+                '400 ₽',
+                style: TextStyle(
+                  color: Color(0xFF0C0C0C),
+                  fontSize: 15,
+                  fontFamily: 'Gilroy',
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // MARK: - Helpers
+  Widget _buildPointRow({
+    required Widget indicator,
+    required String label,
+    required double fontSize,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        indicator,
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: const Color(0xFF0C0C0C),
+              fontSize: fontSize,
+              fontFamily: 'Gilroy',
+              fontWeight: FontWeight.w400,
+              height: 1.33,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDashedConnector() {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, top: 2, bottom: 2),
+      child: Column(
+        children: [
+          Container(width: 2, height: 3, color: const Color(0x7F0C0C0C)),
+          const SizedBox(height: 2),
+          Container(width: 2, height: 3, color: const Color(0x7F0C0C0C)),
+          const SizedBox(height: 2),
+          Container(width: 2, height: 3, color: const Color(0x7F0C0C0C)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatBox({required String title, required String value}) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFE4E5E6), width: 1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: Color(0xFF0C0C0C),
+              fontSize: 13,
+              fontFamily: 'Gilroy',
+              fontWeight: FontWeight.w400,
+              height: 1.38,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Color(0xFF0C0C0C),
+              fontSize: 15,
+              fontFamily: 'Gilroy',
+              fontWeight: FontWeight.w600,
+              height: 1.33,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSmallDot() {
+    return Container(
+      width: 6,
+      height: 6,
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: const BoxDecoration(
+        color: Color(0x7F0C0C0C),
+        shape: BoxShape.circle,
+      ),
+    );
+  }
+
+  String _pluralStops(int count) {
+    final mod10 = count % 10;
+    final mod100 = count % 100;
+    if (mod10 == 1 && mod100 != 11) return 'остановка';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return 'остановки';
+    }
+    return 'остановок';
+  }
+}
+
+class _TripPassengerItem {
+  final String name;
+  final String rating;
+  final int tripsCount;
+  final bool isConfirmed;
+  final String? statusLabel;
+  final Color? statusColor;
+
+  const _TripPassengerItem({
+    required this.name,
+    required this.rating,
+    required this.tripsCount,
+    this.isConfirmed = true,
+    this.statusLabel,
+    this.statusColor,
+  });
+}
