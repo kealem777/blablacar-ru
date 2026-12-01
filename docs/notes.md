@@ -12,7 +12,7 @@
 D:\Programs\flutter\bin\flutter.bat doctor
 
 # Run app
-cd D:\Projects\БЛАБЛАКАР.РУ\mobile_app
+cd D:\Projects\БЛАБЛАКАР.РУ\frontend
 D:\Programs\flutter\bin\flutter.bat run
 
 # Build APK

@@ -3,7 +3,7 @@
 ## 1. Storage & Locations
 - All development files, caches, and build outputs MUST be on Drive `D:`.
 - Main project path: `D:\Projects\БЛАБЛАКАР.РУ`.
-- Mobile App (Flutter): `D:\Projects\БЛАБЛАКАР.РУ\mobile_app`.
+- Mobile App (Flutter): `D:\Projects\БЛАБЛАКАР.РУ\frontend`.
 - Backend (Node.js/Supabase/REST): `D:\Projects\БЛАБЛАКАР.РУ\backend`.
 
 ## 2. Architecture & Documentation
