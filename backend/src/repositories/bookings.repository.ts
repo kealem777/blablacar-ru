@@ -257,4 +257,35 @@ export const bookingsRepository = {
       total: Number(countRes.rows[0]?.total ?? 0),
     };
   },
+
+  /** Incoming passenger requests for a trip — only visible to the trip's driver. */
+  async listByTripForDriver(
+    tripId: string,
+    driverId: string
+  ): Promise<Record<string, unknown>[]> {
+    const tripRes = await query<{ driver_id: string }>(
+      `SELECT driver_id FROM trips WHERE id = $1`,
+      [tripId]
+    );
+    const trip = tripRes.rows[0];
+    if (!trip) {
+      throw new AppError(404, 'TRIP_NOT_FOUND', 'Рейс не найден');
+    }
+    if (trip.driver_id !== driverId) {
+      throw new AppError(403, 'FORBIDDEN', 'Заявки доступны только водителю рейса');
+    }
+    const { rows } = await query<Record<string, unknown>>(
+      `SELECT b.*,
+              u.full_name AS passenger_name, u.phone AS passenger_phone,
+              u.avatar_url AS passenger_avatar_url,
+              u.rating_avg AS passenger_rating_avg,
+              u.reviews_count AS passenger_reviews_count
+       FROM bookings b
+       JOIN users u ON u.id = b.passenger_id
+       WHERE b.trip_id = $1
+       ORDER BY b.created_at DESC`,
+      [tripId]
+    );
+    return rows;
+  },
 };

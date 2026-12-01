@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { tripsService } from '../services/trips.service';
+import { bookingsService } from '../services/bookings.service';
 import {
   AuthenticatedRequest,
   requireAuth,
@@ -79,6 +80,23 @@ router.get('/:id', async (req, res, next) => {
     next(err);
   }
 });
+
+// Driver: incoming passenger requests for own trip
+router.get(
+  '/:id/bookings',
+  requireAuth,
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const result = await bookingsService.listTripBookingsForDriver(
+        String(req.params.id),
+        req.user!.id
+      );
+      res.status(200).json({ ok: true, data: result });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 router.post(
   '/',

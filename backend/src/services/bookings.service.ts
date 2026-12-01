@@ -53,6 +53,11 @@ export const bookingsService = {
     return bookingsRepository.cancelByPassenger(bookingId, passengerId);
   },
 
+  async listTripBookingsForDriver(tripId: string, driverId: string) {
+    const items = await bookingsRepository.listByTripForDriver(tripId, driverId);
+    return { items };
+  },
+
   async listMyBookings(passengerId: string, limit: number, offset: number) {
     const { items, total } = await bookingsRepository.listByPassenger(
       passengerId,
