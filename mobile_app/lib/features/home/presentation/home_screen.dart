@@ -504,7 +504,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildMyTripsTab() {
     if (_currentRole == UserTripRole.driver) {
-      return const DriverMyOrdersScreen();
+      return const DriverMyOrdersScreen(showBottomNav: false);
     }
     return Center(
       child: Column(

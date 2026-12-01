@@ -25,17 +25,26 @@ class _DriverEditTripPriceScreenState extends State<DriverEditTripPriceScreen> {
   final FocusNode _boardingFocusNode = FocusNode();
   final FocusNode _basePriceFocusNode = FocusNode();
 
+  void _onFocusChange() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     final d = widget.draft;
+
+    _basePriceFocusNode.addListener(_onFocusChange);
+    _boardingFocusNode.addListener(_onFocusChange);
 
     _basePriceController = TextEditingController(
       text: d.basePrice > 0 ? d.basePrice.toStringAsFixed(0) : '1200',
     );
 
     _boardingMinController = TextEditingController(
-      text: d.boardingMinPrice > 0 ? d.boardingMinPrice.toStringAsFixed(0) : '300',
+      text: d.boardingMinPrice > 0
+          ? d.boardingMinPrice.toStringAsFixed(0)
+          : '300',
     );
 
     // Build segments between consecutive points
@@ -51,13 +60,17 @@ class _DriverEditTripPriceScreenState extends State<DriverEditTripPriceScreen> {
               ? existing.toStringAsFixed(0)
               : '600',
         );
-        _segmentFocusNodes[key] = FocusNode();
+        final focus = FocusNode();
+        focus.addListener(_onFocusChange);
+        _segmentFocusNodes[key] = focus;
       }
     }
   }
 
   @override
   void dispose() {
+    _basePriceFocusNode.removeListener(_onFocusChange);
+    _boardingFocusNode.removeListener(_onFocusChange);
     _basePriceController.dispose();
     _boardingMinController.dispose();
     _basePriceFocusNode.dispose();
@@ -66,12 +79,22 @@ class _DriverEditTripPriceScreenState extends State<DriverEditTripPriceScreen> {
       c.dispose();
     }
     for (final f in _segmentFocusNodes.values) {
+      f.removeListener(_onFocusChange);
       f.dispose();
     }
     super.dispose();
   }
 
+  bool get _isValid {
+    final baseOk = (double.tryParse(_basePriceController.text.trim()) ?? 0) > 0;
+    final boardingOk =
+        (double.tryParse(_boardingMinController.text.trim()) ?? 0) > 0;
+    return baseOk && boardingOk;
+  }
+
   void _savePrices() {
+    if (!_isValid) return;
+
     final base = double.tryParse(_basePriceController.text.trim()) ??
         widget.draft.basePrice;
     final boarding = double.tryParse(_boardingMinController.text.trim()) ??
@@ -112,24 +135,40 @@ class _DriverEditTripPriceScreenState extends State<DriverEditTripPriceScreen> {
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.only(
-                    left: 16,
-                    right: 16,
-                    top: 12,
+                    top: 16,
                     bottom: 24,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Card 1: Stops pricing ("Между остановками" / "Весь маршрут")
+                      // Section Title: "Стоимость"
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16),
+                        child: Text(
+                          'Стоимость',
+                          style: TextStyle(
+                            color: Color(0xFF0C0C0C),
+                            fontSize: 15,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w600,
+                            height: 1.33,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Card 1: Whole Route ("Весь маршрут")
+                      _buildWholeRouteCard(),
+
+                      // Card 2: Between Stops ("Между остановками") if intermediate stops exist
                       if (hasIntermediate && points.length >= 2) ...[
+                        const SizedBox(height: 12),
                         _buildBetweenStopsCard(points),
-                        const SizedBox(height: 16),
-                      ] else ...[
-                        _buildWholeRouteCard(),
-                        const SizedBox(height: 16),
                       ],
 
-                      // Card 2: Boarding minimum price ("Стоимость посадки")
+                      const SizedBox(height: 12),
+
+                      // Card 3: Boarding minimum price ("Стоимость посадки")
                       _buildBoardingPriceCard(),
                     ],
                   ),
@@ -203,11 +242,10 @@ class _DriverEditTripPriceScreenState extends State<DriverEditTripPriceScreen> {
   Widget _buildBetweenStopsCard(List<String> points) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE4E5E6), width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -230,8 +268,10 @@ class _DriverEditTripPriceScreenState extends State<DriverEditTripPriceScreen> {
             _buildSegmentPriceRow(
               from: points[i],
               to: points[i + 1],
-              controller: _segmentControllers['${points[i]} -> ${points[i + 1]}']!,
-              focusNode: _segmentFocusNodes['${points[i]} -> ${points[i + 1]}']!,
+              controller:
+                  _segmentControllers['${points[i]} -> ${points[i + 1]}']!,
+              focusNode:
+                  _segmentFocusNodes['${points[i]} -> ${points[i + 1]}']!,
             ),
           ],
         ],
@@ -326,13 +366,19 @@ class _DriverEditTripPriceScreenState extends State<DriverEditTripPriceScreen> {
 
   // MARK: - Whole Route Card
   Widget _buildWholeRouteCard() {
+    final from = widget.draft.departurePoint.isNotEmpty
+        ? widget.draft.departurePoint
+        : 'Победителей 1, Минск';
+    final to = widget.draft.destinationPoint.isNotEmpty
+        ? widget.draft.destinationPoint
+        : 'Рынок местный, Могилев';
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE4E5E6), width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -349,7 +395,7 @@ class _DriverEditTripPriceScreenState extends State<DriverEditTripPriceScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            '${widget.draft.departurePoint}  →  ${widget.draft.destinationPoint}',
+            '$from  →  $to',
             style: const TextStyle(
               color: Color(0x7F0C0C0C),
               fontSize: 13,
@@ -360,7 +406,7 @@ class _DriverEditTripPriceScreenState extends State<DriverEditTripPriceScreen> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Container(
             width: double.infinity,
             height: 52,
@@ -420,11 +466,10 @@ class _DriverEditTripPriceScreenState extends State<DriverEditTripPriceScreen> {
   Widget _buildBoardingPriceCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE4E5E6), width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -440,7 +485,6 @@ class _DriverEditTripPriceScreenState extends State<DriverEditTripPriceScreen> {
             ),
           ),
           const SizedBox(height: 8),
-
           Container(
             width: double.infinity,
             height: 52,
@@ -517,6 +561,7 @@ class _DriverEditTripPriceScreenState extends State<DriverEditTripPriceScreen> {
 
   // MARK: - Bottom Button
   Widget _buildBottomButton() {
+    final enabled = _isValid;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -527,21 +572,24 @@ class _DriverEditTripPriceScreenState extends State<DriverEditTripPriceScreen> {
         ),
       ),
       child: InkWell(
-        onTap: _savePrices,
+        onTap: enabled ? _savePrices : null,
         borderRadius: BorderRadius.circular(12),
         child: Container(
           width: double.infinity,
           height: 48,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: const Color(0xFF1EB74D),
+            color: enabled ? const Color(0xFF1EB74D) : Colors.transparent,
+            border: enabled
+                ? null
+                : Border.all(color: const Color(0xFFE4E5E6), width: 1),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: const Text(
+          child: Text(
             'Далее',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Colors.white,
+              color: enabled ? Colors.white : const Color(0xFF95969C),
               fontSize: 15,
               fontFamily: 'Gilroy',
               fontWeight: FontWeight.w600,

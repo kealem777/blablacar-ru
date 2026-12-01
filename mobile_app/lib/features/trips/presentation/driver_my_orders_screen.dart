@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:blablacar_ru/features/trips/domain/trip_creation_draft.dart';
+import 'package:blablacar_ru/features/trips/presentation/driver_create_trip_step1_screen.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_edit_trip_step2_screen.dart';
 
 /// Screen: "Мои заказы" (My Orders)
@@ -7,11 +8,13 @@ import 'package:blablacar_ru/features/trips/presentation/driver_edit_trip_step2_
 /// inspect parcel vs passenger orders, and open trip editing.
 class DriverMyOrdersScreen extends StatefulWidget {
   final bool showSavedToast;
+  final bool showBottomNav;
   final TripCreationDraft? draft;
 
   const DriverMyOrdersScreen({
     super.key,
     this.showSavedToast = false,
+    this.showBottomNav = true,
     this.draft,
   });
 
@@ -51,11 +54,19 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
       ),
     );
 
-    if (result == true || mounted) {
+    if (result == true && mounted) {
       setState(() {
         _showToast = true;
       });
     }
+  }
+
+  void _openCreateTripScreen() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const DriverCreateTripStep1Screen(),
+      ),
+    );
   }
 
   @override
@@ -98,17 +109,18 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
               Positioned(
                 left: 16,
                 right: 16,
-                bottom: 84, // positioned right above bottom navigation
+                bottom: widget.showBottomNav ? 84 : 16,
                 child: _buildSavedToast(),
               ),
 
-            // Bottom Navigation Bar
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _buildBottomNavigationBar(),
-            ),
+            // Bottom Navigation Bar (only when shown standalone)
+            if (widget.showBottomNav)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: _buildBottomNavigationBar(),
+              ),
           ],
         ),
       ),
@@ -718,7 +730,7 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
 
           // 3. Center Floating Action Button
           GestureDetector(
-            onTap: _openEditScreen,
+            onTap: _openCreateTripScreen,
             child: Container(
               width: 48,
               height: 48,

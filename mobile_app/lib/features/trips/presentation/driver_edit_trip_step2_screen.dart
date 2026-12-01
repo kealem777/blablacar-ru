@@ -544,7 +544,7 @@ class _DriverEditTripStep2ScreenState extends State<DriverEditTripStep2Screen> {
     );
   }
 
-  void _saveChanges() {
+  void _syncDraft() {
     widget.draft.departurePoint = _departurePoint;
     widget.draft.destinationPoint = _destinationPoint;
     widget.draft.intermediateStops = List.from(_intermediateStops);
@@ -552,13 +552,10 @@ class _DriverEditTripStep2ScreenState extends State<DriverEditTripStep2Screen> {
     widget.draft.departureTime = _departureTime;
     widget.draft.arrivalTime = _arrivalTime;
     widget.draft.passengerSeats = _passengerSeats;
+  }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Изменения успешно сохранены!'),
-        backgroundColor: Color(0xFF1EB74D),
-      ),
-    );
+  void _saveChanges() {
+    _syncDraft();
 
     setState(() {
       _hasChanges = false;
@@ -578,10 +575,20 @@ class _DriverEditTripStep2ScreenState extends State<DriverEditTripStep2Screen> {
     }
   }
 
-  void _onNext() {
-    _saveChanges();
-    // Navigate to next edit step (e.g. Price or Services edit)
-    Navigator.pop(context);
+  Future<void> _onNext() async {
+    _syncDraft();
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => DriverEditTripPriceScreen(
+          draft: widget.draft,
+        ),
+      ),
+    );
+    if (updated == true && mounted) {
+      setState(() {
+        _hasChanges = true;
+      });
+    }
   }
 
   @override
@@ -1220,21 +1227,7 @@ class _DriverEditTripStep2ScreenState extends State<DriverEditTripStep2Screen> {
 
                       // Button: "Изменить стоимость"
                       InkWell(
-                        onTap: () async {
-                          final updated =
-                              await Navigator.of(context).push<bool>(
-                            MaterialPageRoute(
-                              builder: (_) => DriverEditTripPriceScreen(
-                                draft: widget.draft,
-                              ),
-                            ),
-                          );
-                          if (updated == true && mounted) {
-                            setState(() {
-                              _hasChanges = true;
-                            });
-                          }
-                        },
+                        onTap: _onNext,
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           width: double.infinity,
