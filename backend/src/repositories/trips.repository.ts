@@ -124,7 +124,7 @@ export const tripsRepository = {
     if (params.status) {
       conditions.push(`t.status = $${idx++}`);
       values.push(params.status);
-    } else {
+    } else if (!params.driverId) {
       conditions.push(`t.status IN ('scheduled', 'in_progress')`);
     }
 
@@ -181,5 +181,27 @@ export const tripsRepository = {
       items: listRes.rows,
       total: Number(countRes.rows[0]?.total ?? 0),
     };
+  },
+
+  async cancelByDriver(
+    id: string,
+    driverId: string
+  ): Promise<TripWithDriverRow | null> {
+    const { rows } = await query<{ id: string }>(
+      `UPDATE trips
+       SET status = 'cancelled'
+       WHERE id = $1 AND driver_id = $2
+       RETURNING id`,
+      [id, driverId]
+    );
+    if (!rows[0]) return null;
+
+    await query(
+      `UPDATE bookings
+       SET status = 'cancelled'
+       WHERE trip_id = $1 AND status IN ('pending', 'confirmed')`,
+      [id]
+    );
+    return this.findById(id);
   },
 };

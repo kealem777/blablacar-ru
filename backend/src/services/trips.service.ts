@@ -105,6 +105,24 @@ export const tripsService = {
     return serializeTrip(trip);
   },
 
+  async cancelTrip(tripId: string, driverId: string) {
+    const trip = await tripsRepository.findById(tripId);
+    if (!trip) {
+      throw new AppError(404, 'TRIP_NOT_FOUND', 'Поездка не найдена');
+    }
+    if (trip.driver_id !== driverId) {
+      throw new AppError(403, 'FORBIDDEN', 'Вы можете отменять только свои поездки');
+    }
+    if (trip.status === 'cancelled') {
+      return serializeTrip(trip);
+    }
+    const updated = await tripsRepository.cancelByDriver(tripId, driverId);
+    if (!updated) {
+      throw new AppError(400, 'CANCEL_FAILED', 'Не удалось отменить поездку');
+    }
+    return serializeTrip(updated);
+  },
+
   async searchTrips(params: {
     from?: string;
     to?: string;

@@ -1,9 +1,11 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:blablacar_ru/core/providers/app_providers.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:blablacar_ru/features/auth/presentation/sms_verification_screen.dart';
+import 'package:blablacar_ru/features/legal/presentation/terms_of_use_screen.dart';
 
 class PhoneAuthScreen extends ConsumerStatefulWidget {
   final String selectedCity;
@@ -273,13 +275,45 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            const Expanded(
-                              child: Text(
-                                'Я согласен с правилами сервиса «Путь» и обработкой персональных данных',
-                                style: TextStyle(
-                                  color: Color(0x7F0C0C0C),
-                                  fontSize: 13,
-                                  height: 1.35,
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text.rich(
+                                  TextSpan(
+                                    style: const TextStyle(
+                                      color: Color(0x7F0C0C0C),
+                                      fontSize: 13,
+                                      height: 1.35,
+                                    ),
+                                    children: [
+                                      const TextSpan(
+                                        text: 'Я согласен с ',
+                                      ),
+                                      TextSpan(
+                                        text: 'условиями использования',
+                                        style: const TextStyle(
+                                          color: Color(0xFF1EB74D),
+                                          fontWeight: FontWeight.w600,
+                                          decoration: TextDecoration.underline,
+                                          decorationColor: Color(0xFF1EB74D),
+                                        ),
+                                        recognizer: TapGestureRecognizer()
+                                          ..onTap = () {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    const TermsOfUseScreen(),
+                                              ),
+                                            );
+                                          },
+                                      ),
+                                      const TextSpan(
+                                        text:
+                                            ' сервиса «Путь» и обработкой персональных данных',
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

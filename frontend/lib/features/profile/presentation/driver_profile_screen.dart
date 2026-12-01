@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/review_model.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/widgets/app_media.dart';
+import '../../auth/presentation/phone_auth_screen.dart';
+import '../../onboarding/presentation/role_selection_screen.dart';
 import 'driver_vehicles_screen.dart';
 import 'passenger_profile_screen.dart';
 import 'profile_personal_data_screen.dart';
@@ -66,6 +68,7 @@ class DriverProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final localAvatarBytes = ref.watch(localAvatarBytesProvider);
+    final isGuest = ref.watch(authControllerProvider).user == null;
     return Container(
       color: const Color(0xFFF1F2F3),
       child: Column(
@@ -186,6 +189,47 @@ class DriverProfileScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 20),
+
+                  if (isGuest) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const PhoneAuthScreen(
+                                  selectedCity: 'Москва',
+                                  role: UserTripRole.driver,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                          label: const Text(
+                            'Создать профиль',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontFamily: 'Gilroy',
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF1EB74D),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
 
                   // Menu Items
                   _ProfileMenuTile(

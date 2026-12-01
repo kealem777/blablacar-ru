@@ -113,4 +113,20 @@ router.post(
   }
 );
 
+router.patch(
+  '/:id/cancel',
+  requireAuth,
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const updated = await tripsService.cancelTrip(
+        String(req.params.id),
+        req.user!.id
+      );
+      res.status(200).json({ ok: true, data: updated });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 export default router;

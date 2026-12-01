@@ -498,9 +498,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                       ),
                     ),
                     onPressed: _canProceed ? _onNext : null,
-                    child: Text(
-                      _canProceed ? 'Далее' : 'Начать',
-                      style: const TextStyle(
+                    child: const Text(
+                      'Далее',
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                         height: 1.33,

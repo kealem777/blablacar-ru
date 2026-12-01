@@ -463,8 +463,27 @@ class _DriverTripDetailsScreenState
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              onPressed: () {
+              onPressed: () async {
                 Navigator.pop(ctx);
+                if (widget.tripId != null) {
+                  try {
+                    await ref
+                        .read(tripsRepositoryProvider)
+                        .cancelTrip(widget.tripId!);
+                    ref.invalidate(myDriverTripsProvider);
+                    ref.invalidate(tripsSearchProvider);
+                  } catch (e) {
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Не удалось отменить поездку: $e'),
+                        backgroundColor: const Color(0xFFEB4244),
+                      ),
+                    );
+                    return;
+                  }
+                }
+                if (!mounted) return;
                 setState(() {
                   if (hasPassengers) {
                     _cancellationsCount = nextCancelCount;
@@ -480,12 +499,12 @@ class _DriverTripDetailsScreenState
                           ? 'Поездка отменена. Водитель заблокирован на 30 дней (2 отмены за 30 дней).'
                           : hasPassengers
                               ? 'Поездка отменена. Вынесено предупреждение о нарушении правил сообщества.'
-                              : 'Поездка отменена',
+                              : 'Поездка отменена и перенесена в «Отмененные»',
                     ),
                     backgroundColor: const Color(0xFFEB4244),
                   ),
                 );
-                Navigator.of(context).pop(true);
+                Navigator.of(context).pop('cancelled');
               },
               child: const Text(
                 'Отменить поездку',

@@ -101,4 +101,10 @@ class TripsRepository {
         .map(DriverTripBookingItem.fromJson)
         .toList();
   }
+
+  Future<TripItem> cancelTrip(String tripId) async {
+    final data =
+        await _api.patch<Map<String, dynamic>>('/trips/$tripId/cancel');
+    return TripItem.fromJson(data);
+  }
 }

@@ -1,14 +1,16 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/providers/app_providers.dart';
 import '../../../core/widgets/app_media.dart';
 import 'driver_vehicles_screen.dart';
 
 /// Screen: "Добавление нового ТС" (Add / Edit Vehicle)
 /// Returns a [DriverVehicleItem] when saved.
-class DriverAddVehicleScreen extends StatefulWidget {
+class DriverAddVehicleScreen extends ConsumerStatefulWidget {
   final DriverVehicleItem? initialVehicle;
 
   const DriverAddVehicleScreen({
@@ -17,10 +19,12 @@ class DriverAddVehicleScreen extends StatefulWidget {
   });
 
   @override
-  State<DriverAddVehicleScreen> createState() => _DriverAddVehicleScreenState();
+  ConsumerState<DriverAddVehicleScreen> createState() =>
+      _DriverAddVehicleScreenState();
 }
 
-class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
+class _DriverAddVehicleScreenState
+    extends ConsumerState<DriverAddVehicleScreen> {
   static const Map<String, List<String>> _brandsAndModels = {
     'Abarth': ['500', '595', '695'],
     'AC Cars': ['Cobra', 'Ace'],
@@ -62,9 +66,10 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
 
   String? _selectedBrand;
   String? _selectedModel;
-  String? _selectedType; // 'Легковой' or 'Автобус'
+  String? _selectedType = 'Легковой'; // 'Легковой' or 'Автобус'
   bool _photoAdded = false;
   bool _stsAdded = false;
+  bool _showValidationErrors = false;
   Uint8List? _photoBytes;
   Uint8List? _stsBytes;
   final ImagePicker _picker = ImagePicker();
@@ -253,9 +258,57 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
                       Expanded(
                         child: ListView.builder(
                           physics: const BouncingScrollPhysics(),
-                          itemCount: letters.length,
+                          itemCount: letters.length + (hasQuery ? 1 : 0),
                           itemBuilder: (_, idx) {
-                            final letter = letters[idx];
+                            if (hasQuery && idx == 0) {
+                              return InkWell(
+                                onTap: () {
+                                  setState(() {
+                                    if (_selectedBrand != query) {
+                                      _selectedBrand = query;
+                                      _selectedModel = null;
+                                    }
+                                    _showValidationErrors = false;
+                                  });
+                                  Navigator.pop(ctx);
+                                },
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                  decoration: const BoxDecoration(
+                                    border: Border(
+                                      bottom: BorderSide(
+                                        color: Color(0xFFE4E5E6),
+                                      ),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.add_circle_outline_rounded,
+                                        size: 20,
+                                        color: Color(0xFF1EB74D),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'Выбрать «$query»',
+                                          style: const TextStyle(
+                                            color: Color(0xFF1EB74D),
+                                            fontSize: 15,
+                                            fontFamily: 'Gilroy',
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }
+                            final letter = letters[hasQuery ? idx - 1 : idx];
                             final items = grouped[letter]!;
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -471,9 +524,54 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
                       Expanded(
                         child: ListView.builder(
                           physics: const BouncingScrollPhysics(),
-                          itemCount: filtered.length,
+                          itemCount: filtered.length + (hasQuery ? 1 : 0),
                           itemBuilder: (_, idx) {
-                            final model = filtered[idx];
+                            if (hasQuery && idx == 0) {
+                              return InkWell(
+                                onTap: () {
+                                  setState(() {
+                                    _selectedModel = query;
+                                    _showValidationErrors = false;
+                                  });
+                                  Navigator.pop(ctx);
+                                },
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                  decoration: const BoxDecoration(
+                                    border: Border(
+                                      bottom: BorderSide(
+                                        color: Color(0xFFE4E5E6),
+                                      ),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.add_circle_outline_rounded,
+                                        size: 20,
+                                        color: Color(0xFF1EB74D),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'Выбрать «$query»',
+                                          style: const TextStyle(
+                                            color: Color(0xFF1EB74D),
+                                            fontSize: 15,
+                                            fontFamily: 'Gilroy',
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }
+                            final model = filtered[hasQuery ? idx - 1 : idx];
                             final isSelected = _selectedModel == model;
                             return InkWell(
                               onTap: () {
@@ -649,7 +747,17 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
   }
 
   Future<void> _onSubmit() async {
-    if (!_canSubmit) return;
+    if (_selectedBrand == null || _selectedModel == null) {
+      setState(() => _showValidationErrors = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Выберите марку и модель автомобиля'),
+          backgroundColor: Color(0xFFEB4244),
+        ),
+      );
+      return;
+    }
+    _selectedType ??= 'Легковой';
 
     if (!_stsAdded) {
       final stsBytes = await Navigator.of(context).push<Uint8List?>(
@@ -663,10 +771,21 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
 
     final isBus = _selectedType == 'Автобус';
     final parsedSeats = int.tryParse(_capacityController.text.trim());
+    final plate = widget.initialVehicle?.plateNumber ?? 'А 123 ВС 77';
+    final modelFull = '$_selectedBrand $_selectedModel';
+
+    if (ref.read(authControllerProvider).isAuthenticated) {
+      ref
+          .read(authControllerProvider.notifier)
+          .updateProfile(carModel: modelFull, carPlate: plate)
+          .catchError((_) => ref.read(authControllerProvider).user!);
+    }
+
+    if (!mounted) return;
     Navigator.of(context).pop(
       DriverVehicleItem(
-        modelName: '$_selectedBrand $_selectedModel',
-        plateNumber: widget.initialVehicle?.plateNumber ?? 'А 123 ВС 77',
+        modelName: modelFull,
+        plateNumber: plate,
         seatsCount: parsedSeats ?? (isBus ? 24 : 4),
         vehicleType: _selectedType!,
         isVerified: true,
@@ -773,12 +892,16 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
                           _buildSelectorRow(
                             placeholder: 'Марка',
                             value: _selectedBrand,
+                            hasError:
+                                _showValidationErrors && _selectedBrand == null,
                             onTap: _pickBrand,
                           ),
                           const SizedBox(height: 11),
                           _buildSelectorRow(
                             placeholder: 'Модель',
                             value: _selectedModel,
+                            hasError:
+                                _showValidationErrors && _selectedModel == null,
                             onTap: _pickModel,
                           ),
                           const SizedBox(height: 11),
@@ -1090,7 +1213,7 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
               ),
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: InkWell(
-                onTap: _canSubmit ? _onSubmit : null,
+                onTap: _onSubmit,
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
                   width: double.infinity,
@@ -1099,11 +1222,11 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
                   decoration: BoxDecoration(
                     color: _canSubmit
                         ? const Color(0xFF1EB74D)
-                        : Colors.transparent,
+                        : const Color(0xFFE8F8ED),
                     border: _canSubmit
                         ? null
                         : Border.all(
-                            color: const Color(0xFFE4E5E6),
+                            color: const Color(0xFF1EB74D),
                             width: 1,
                           ),
                     borderRadius: BorderRadius.circular(12),
@@ -1114,7 +1237,7 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
                     style: TextStyle(
                       color: _canSubmit
                           ? Colors.white
-                          : const Color(0x7F0C0C0C),
+                          : const Color(0xFF1EB74D),
                       fontSize: 15,
                       fontFamily: 'Gilroy',
                       fontWeight: FontWeight.w600,
@@ -1134,6 +1257,7 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
     required String placeholder,
     required String? value,
     required VoidCallback onTap,
+    bool hasError = false,
   }) {
     return InkWell(
       onTap: onTap,
@@ -1141,10 +1265,12 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
         width: double.infinity,
         height: 52,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: Color(0xFFE4E5E6),
+              color: hasError
+                  ? const Color(0xFFEB4244)
+                  : const Color(0xFFE4E5E6),
               width: 1,
             ),
           ),

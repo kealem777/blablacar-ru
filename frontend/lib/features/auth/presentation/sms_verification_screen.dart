@@ -110,7 +110,7 @@ class _SmsVerificationScreenState extends ConsumerState<SmsVerificationScreen> {
           ? UserTripRole.driver
           : (widget.isLoginFlow ? UserTripRole.passenger : widget.role);
 
-      if (!result.isNewUser && hasProfileName) {
+      if (widget.isLoginFlow && !result.isNewUser && hasProfileName) {
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(

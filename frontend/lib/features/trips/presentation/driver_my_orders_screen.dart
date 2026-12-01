@@ -29,7 +29,7 @@ class DriverMyOrdersScreen extends ConsumerStatefulWidget {
 }
 
 class _DriverMyOrdersScreenState extends ConsumerState<DriverMyOrdersScreen> {
-  int _selectedTab = 0; // 0: Активные, 1: Завершенные
+  int _selectedTab = 0; // 0: Активные, 1: Завершенные, 2: Отмененные
   late bool _showToast;
 
   @override
@@ -65,20 +65,27 @@ class _DriverMyOrdersScreenState extends ConsumerState<DriverMyOrdersScreen> {
   Future<void> _openLiveTripDetails(TripItem trip) async {
     final isCompleted =
         trip.status == 'completed' || trip.status == 'cancelled';
-    final result = await Navigator.of(context).push<bool>(
+    final result = await Navigator.of(context).push<Object?>(
       MaterialPageRoute(
         builder: (_) => DriverTripDetailsScreen(
           draft: _draftFromTrip(trip),
           tripId: trip.id,
           tripItem: trip,
-          bookedPassengersCount: (trip.seatsTotal - trip.seatsAvailable).clamp(0, trip.seatsTotal),
+          bookedPassengersCount: (trip.seatsTotal - trip.seatsAvailable)
+              .clamp(0, trip.seatsTotal),
           totalSeats: trip.seatsTotal,
           isCompleted: isCompleted,
         ),
       ),
     );
     ref.invalidate(myDriverTripsProvider);
-    if (result == true && mounted) {
+    if (!mounted) return;
+    if (result == 'cancelled') {
+      setState(() {
+        _selectedTab = 2;
+        _showToast = false;
+      });
+    } else if (result == true) {
       setState(() => _showToast = true);
     }
   }
@@ -150,9 +157,14 @@ class _DriverMyOrdersScreenState extends ConsumerState<DriverMyOrdersScreen> {
                           ),
                           data: (trips) {
                             final filtered = trips.where((t) {
-                              final active = t.status == 'scheduled' ||
-                                  t.status == 'in_progress';
-                              return _selectedTab == 0 ? active : !active;
+                              if (_selectedTab == 0) {
+                                return t.status == 'scheduled' ||
+                                    t.status == 'in_progress';
+                              }
+                              if (_selectedTab == 1) {
+                                return t.status == 'completed';
+                              }
+                              return t.status == 'cancelled';
                             }).toList();
 
                             return RefreshIndicator(
@@ -263,68 +275,45 @@ class _DriverMyOrdersScreenState extends ConsumerState<DriverMyOrdersScreen> {
       ),
       child: Row(
         children: [
-          // Tab 1: "Активные"
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _selectedTab = 0),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: _selectedTab == 0
-                      ? const Color(0xFF1EB74D)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Center(
-                  child: Text(
-                    'Активные',
-                    style: TextStyle(
-                      color: _selectedTab == 0
-                          ? Colors.white
-                          : const Color(0xFF61636B),
-                      fontSize: 15,
-                      fontFamily: 'Gilroy',
-                      fontWeight: FontWeight.w400,
-                      height: 1.33,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // Tab 2: "Завершенные"
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _selectedTab = 1),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: _selectedTab == 1
-                      ? const Color(0xFF1EB74D)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Center(
-                  child: Text(
-                    'Завершенные',
-                    style: TextStyle(
-                      color: _selectedTab == 1
-                          ? Colors.white
-                          : const Color(0xFF61636B),
-                      fontSize: 15,
-                      fontFamily: 'Gilroy',
-                      fontWeight: FontWeight.w400,
-                      height: 1.33,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          _buildSegmentTab(index: 0, label: 'Активные'),
+          _buildSegmentTab(index: 1, label: 'Завершенные'),
+          _buildSegmentTab(index: 2, label: 'Отмененные'),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSegmentTab({required int index, required String label}) {
+    final selected = _selectedTab == index;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _selectedTab = index),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected
+                ? (index == 2
+                    ? const Color(0xFFEB4244)
+                    : const Color(0xFF1EB74D))
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: selected ? Colors.white : const Color(0xFF61636B),
+                fontSize: 13,
+                fontFamily: 'Gilroy',
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                height: 1.33,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -493,12 +482,15 @@ class _DriverMyOrdersScreenState extends ConsumerState<DriverMyOrdersScreen> {
   }
 
   Widget _buildLiveDriverTripCard(TripItem trip) {
-    final booked = (trip.seatsTotal - trip.seatsAvailable).clamp(0, trip.seatsTotal);
+    final booked =
+        (trip.seatsTotal - trip.seatsAvailable).clamp(0, trip.seatsTotal);
+    final isCancelled = trip.status == 'cancelled';
     return _buildOrderCard(
       orderNumber: trip.id.substring(0, 4).toUpperCase(),
       badgeText: trip.status == 'completed'
           ? 'Завершен'
-          : (trip.status == 'cancelled' ? 'Отменён' : null),
+          : (isCancelled ? 'Отменена' : null),
+      isCancelled: isCancelled,
       startAddress: trip.fromSettlement,
       endAddress: trip.toSettlement,
       arrivalTime: 'Прибытие ~${trip.arrivalTimeLabel}',
@@ -524,6 +516,7 @@ class _DriverMyOrdersScreenState extends ConsumerState<DriverMyOrdersScreen> {
   Widget _buildOrderCard({
     required String orderNumber,
     String? badgeText,
+    bool isCancelled = false,
     required String startAddress,
     required String endAddress,
     String? arrivalTime,
@@ -544,8 +537,10 @@ class _DriverMyOrdersScreenState extends ConsumerState<DriverMyOrdersScreen> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: const Color(0xFFE4E5E6),
-            width: 1,
+            color: isCancelled
+                ? const Color(0xFFEB4244).withValues(alpha: 0.45)
+                : const Color(0xFFE4E5E6),
+            width: isCancelled ? 1.5 : 1,
           ),
         ),
         child: Column(
@@ -573,19 +568,27 @@ class _DriverMyOrdersScreenState extends ConsumerState<DriverMyOrdersScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 4),
                       decoration: BoxDecoration(
+                        color: isCancelled
+                            ? const Color(0x1FEB4244)
+                            : Colors.transparent,
                         border: Border.all(
-                          color: const Color(0xFF1EB74D),
+                          color: isCancelled
+                              ? const Color(0xFFEB4244)
+                              : const Color(0xFF1EB74D),
                           width: 1,
                         ),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         badgeText,
-                        style: const TextStyle(
-                          color: Color(0xFF0C0C0C),
+                        style: TextStyle(
+                          color: isCancelled
+                              ? const Color(0xFFEB4244)
+                              : const Color(0xFF0C0C0C),
                           fontSize: 13,
                           fontFamily: 'Gilroy',
-                          fontWeight: FontWeight.w400,
+                          fontWeight:
+                              isCancelled ? FontWeight.w600 : FontWeight.w400,
                           height: 1.38,
                         ),
                       ),

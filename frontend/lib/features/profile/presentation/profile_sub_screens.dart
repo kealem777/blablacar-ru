@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/booking_model.dart';
 import '../../../core/models/trip_model.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../legal/presentation/terms_of_use_screen.dart';
 
 class _SubScreenHeader extends StatelessWidget {
   final String title;
@@ -1673,67 +1674,25 @@ class _AboutAppScreenState extends ConsumerState<AboutAppScreen> {
                           ),
                           SizedBox(width: 12),
                           Expanded(
-                            child: Text(
-                              'Пользовательское соглашение и конфиденциальность',
-                              style: TextStyle(
-                                color: Color(0xFF0C0C0C),
-                                fontSize: 15,
-                                fontFamily: 'Gilroy',
-                                fontWeight: FontWeight.w500,
+                              child: Text(
+                                'Условия использования и конфиденциальность',
+                                style: TextStyle(
+                                  color: Color(0xFF0C0C0C),
+                                  fontSize: 15,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ),
-                          ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: Color(0xFF95969C),
-                          ),
-                        ],
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: Color(0xFF95969C),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                 ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class TermsOfUseScreen extends StatelessWidget {
-  const TermsOfUseScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF1F2F3),
-      body: SafeArea(
-        child: Column(
-          children: [
-            const _SubScreenHeader(title: 'Соглашение'),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Text(
-                    'Сервис «Путь» помогает попутчикам находить совместные междугородние поездки и передавать посылки.\n\n'
-                    '1. Персональные данные (имя, номер телефона, фото профиля и данные автомобиля) используются исключительно для организации поездок и связи между водителем и пассажиром.\n\n'
-                    '2. Оплата комиссии подтверждает бронирование места и открывает прямую связь с водителем.\n\n'
-                    '3. Водители обязаны предоставлять достоверную информацию об автомобиле и СТС и соблюдать правила дорожного движения.',
-                    style: TextStyle(
-                      color: Color(0xFF0C0C0C),
-                      fontSize: 14,
-                      fontFamily: 'Gilroy',
-                      height: 1.5,
-                    ),
-                  ),
-                ),
               ),
             ),
           ],

@@ -4,6 +4,7 @@ import 'package:blablacar_ru/features/onboarding/presentation/role_selection_scr
 import 'package:blablacar_ru/features/city_selection/presentation/city_selection_screen.dart';
 import 'package:blablacar_ru/features/auth/presentation/login_screen.dart';
 import 'package:blablacar_ru/features/home/presentation/home_screen.dart';
+import 'package:blablacar_ru/features/legal/presentation/terms_of_use_screen.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -187,6 +188,30 @@ class WelcomeScreen extends StatelessWidget {
                           color: Colors.white70,
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
+                          decoration: TextDecoration.underline,
+                          decorationColor: Colors.white70,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const TermsOfUseScreen(),
+                          ),
+                        );
+                      },
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 32),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      child: const Text(
+                        'Условия использования',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w400,
                           decoration: TextDecoration.underline,
                           decorationColor: Colors.white70,
                         ),
