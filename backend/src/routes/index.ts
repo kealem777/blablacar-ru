@@ -1,0 +1,37 @@
+import { Router } from 'express';
+import { query } from '../db/pool';
+import authRoutes from './auth.routes';
+import usersRoutes from './users.routes';
+import tripsRoutes from './trips.routes';
+import bookingsRoutes from './bookings.routes';
+import reviewsRoutes from './reviews.routes';
+
+const router = Router();
+
+router.get('/health', async (_req, res) => {
+  let dbStatus: 'connected' | 'not_configured' | 'error' = 'not_configured';
+  if (process.env.DATABASE_URL) {
+    try {
+      await query('SELECT 1');
+      dbStatus = 'connected';
+    } catch {
+      dbStatus = 'error';
+    }
+  }
+
+  res.status(200).json({
+    ok: true,
+    service: 'blablacar-ru-api',
+    version: 'v1',
+    db: dbStatus,
+    timestamp: new Date().toISOString(),
+  });
+});
+
+router.use('/auth', authRoutes);
+router.use('/users', usersRoutes);
+router.use('/trips', tripsRoutes);
+router.use('/bookings', bookingsRoutes);
+router.use('/reviews', reviewsRoutes);
+
+export default router;

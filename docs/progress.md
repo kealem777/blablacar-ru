@@ -7,8 +7,9 @@
 - [x] Initialize documentation (`docs/architecture.md`, `docs/progress.md`, `docs/notes.md`).
 - [x] Setup `.gitignore` and security rules.
 - [x] Initialize Git repository locally and link with GitHub remote: https://github.com/kealem777/blablacar-ru.
-- [ ] Propose and finalize Backend + Database stack (Supabase PostgreSQL + Node.js / Serverless).
-- [ ] Create Backend / Database migrations & mock seed data.
+- [x] Propose and finalize Backend + Database stack (Supabase PostgreSQL `eu-central-1` + Node.js Express TypeScript on Vercel Serverless).
+- [x] Create Backend / Database migrations & seed data (`backend/db/001_init_schema.sql`, `002_seed_data.sql` deployed to Supabase `kolizyyiehiqyjgtzrcb` with RLS + triggers).
+- [x] Implement stateless REST API v1 (`backend/src/*`, `backend/api/index.ts`, `vercel.json`): Auth `111111` + JWT, Users Registry + «5 звезд, нет отзывов», Trips search/create, Transactional Bookings + 1-click Pay, Reviews, Rate Limiting & Anti-Bot (honeypot, User-Agent, CAPTCHA hook).
 - [ ] Create Flutter mobile application project with modular architecture.
 - [x] Implement UI/UX screens according to specs:
   - [x] Onboarding (all 4 Figma screens: Welcome `Онбординг 1`, Map Pin `Онбординг 2`, Car Register `Онбординг 3`, Role Selection `Онбординг 4` — Driver/Passenger)

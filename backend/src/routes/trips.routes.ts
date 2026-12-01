@@ -1,0 +1,98 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { tripsService } from '../services/trips.service';
+import {
+  AuthenticatedRequest,
+  requireAuth,
+} from '../middleware/auth.middleware';
+import { antiBotGuard } from '../middleware/antibot.middleware';
+
+const router = Router();
+
+const coordsSchema = z
+  .object({
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+  })
+  .nullable()
+  .optional();
+
+const createTripSchema = z.object({
+  vehicle_type: z.enum(['car', 'bus']).default('car'),
+  from_settlement: z.string().min(2).max(150),
+  to_settlement: z.string().min(2).max(150),
+  intermediate_stops: z.array(z.string().max(150)).max(15).optional(),
+  from_coords: coordsSchema,
+  to_coords: coordsSchema,
+  departure_at: z.string().datetime({ offset: true }),
+  arrival_at: z.string().datetime({ offset: true }).nullable().optional(),
+  price_rub: z.number().int().min(0).max(100000),
+  boarding_min_price_rub: z.number().int().min(0).max(100000).optional(),
+  seats_total: z.number().int().min(1).max(60),
+  allows_luggage: z.boolean().optional(),
+  allows_pets: z.boolean().optional(),
+  has_child_seat: z.boolean().optional(),
+  allows_parcel: z.boolean().optional(),
+  parcel_sizes: z.array(z.enum(['S', 'M', 'L'])).optional(),
+  booking_mode: z.enum(['standard', 'instant']).default('standard'),
+  website: z.string().optional(),
+  _hp: z.string().optional(),
+});
+
+const searchTripsQuerySchema = z.object({
+  from: z.string().max(150).optional(),
+  to: z.string().max(150).optional(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  seats: z.coerce.number().int().min(1).max(60).optional(),
+  vehicle_type: z.enum(['car', 'bus']).optional(),
+  driver_id: z.string().uuid().optional(),
+  status: z.enum(['scheduled', 'in_progress', 'completed', 'cancelled']).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+router.get('/', async (req, res, next) => {
+  try {
+    const q = searchTripsQuerySchema.parse(req.query);
+    const result = await tripsService.searchTrips({
+      from: q.from,
+      to: q.to,
+      date: q.date,
+      seats: q.seats,
+      vehicleType: q.vehicle_type,
+      driverId: q.driver_id,
+      status: q.status,
+      limit: q.limit,
+      offset: q.offset,
+    });
+    res.status(200).json({ ok: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:id', async (req, res, next) => {
+  try {
+    const trip = await tripsService.getTripById(req.params.id);
+    res.status(200).json({ ok: true, data: trip });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post(
+  '/',
+  requireAuth,
+  antiBotGuard,
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const body = createTripSchema.parse(req.body);
+      const created = await tripsService.createTrip(req.user!.id, body);
+      res.status(201).json({ ok: true, data: created });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+export default router;
