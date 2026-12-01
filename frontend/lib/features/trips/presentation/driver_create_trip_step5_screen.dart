@@ -865,19 +865,6 @@ class _DriverCreateTripStep5ScreenState
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-
-                    // Home indicator
-                    Container(
-                      width: 139,
-                      height: 5,
-                      decoration: ShapeDecoration(
-                        color: const Color(0xFF0C0C0C),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(100),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),

@@ -109,7 +109,12 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
                   topRight: Radius.circular(16),
                 ),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                8 + MediaQuery.of(ctx).padding.bottom,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -324,7 +329,12 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
                   topRight: Radius.circular(16),
                 ),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                8 + MediaQuery.of(ctx).padding.bottom,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1128,20 +1138,6 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
                             fontWeight: FontWeight.w600,
                             height: 1.33,
                           ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Home indicator
-                    Container(
-                      width: 139,
-                      height: 5,
-                      margin: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: ShapeDecoration(
-                        color: const Color(0xFF0C0C0C),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(100),
                         ),
                       ),
                     ),

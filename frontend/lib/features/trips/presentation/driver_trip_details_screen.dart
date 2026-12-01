@@ -501,9 +501,11 @@ class _DriverTripDetailsScreenState
 
   @override
   Widget build(BuildContext context) {
-    final stops = widget.draft.intermediateStops.isNotEmpty
+    final stops = widget.tripId != null
         ? widget.draft.intermediateStops
-        : const ['Улица Ленина, дом 5', 'Улица Пушкина, дом 10'];
+        : (widget.draft.intermediateStops.isNotEmpty
+            ? widget.draft.intermediateStops
+            : const ['Улица Ленина, дом 5', 'Улица Пушкина, дом 10']);
     final startPoint = widget.draft.departurePoint.isNotEmpty
         ? widget.draft.departurePoint
         : 'Улица Солнечная, дом 1';

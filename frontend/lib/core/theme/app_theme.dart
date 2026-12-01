@@ -19,7 +19,7 @@ class AppTheme {
         surface: Colors.white,
         onPrimary: Colors.white,
       ),
-      scaffoldBackgroundColor: const Color(0xFFF8F9FA),
+      scaffoldBackgroundColor: const Color(0xFFF1F2F3),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
         foregroundColor: accentBlack,

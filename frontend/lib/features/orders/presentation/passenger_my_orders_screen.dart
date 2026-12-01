@@ -608,22 +608,28 @@ class _PassengerMyOrdersScreenState
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.calendar_today_rounded,
-                          size: 14, color: Color(0xFF95969C)),
-                      const SizedBox(width: 6),
-                      Text(
-                        '$dateStr • ${booking.isParcelOnly ? 'Посылка ${booking.parcelSize ?? 'S'}' : '${booking.seatsCount} ${_pluralSeats(booking.seatsCount)}'}',
-                        style: const TextStyle(
-                          color: Color(0xFF0C0C0C),
-                          fontSize: 13,
-                          fontFamily: 'Gilroy',
+                  Expanded(
+                    child: Row(
+                      children: [
+                        const Icon(Icons.calendar_today_rounded,
+                            size: 14, color: Color(0xFF95969C)),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            '$dateStr • ${booking.isParcelOnly ? 'Посылка ${booking.parcelSize ?? 'S'}' : '${booking.seatsCount} ${_pluralSeats(booking.seatsCount)}'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFF0C0C0C),
+                              fontSize: 13,
+                              fontFamily: 'Gilroy',
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     '${booking.totalPriceRub} ₽',
                     style: const TextStyle(
@@ -640,7 +646,7 @@ class _PassengerMyOrdersScreenState
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
-                height: 42,
+                height: 44,
                 child: ElevatedButton(
                   onPressed: _payingBookingId == booking.id
                       ? null
@@ -650,7 +656,7 @@ class _PassengerMyOrdersScreenState
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                   child: _payingBookingId == booking.id

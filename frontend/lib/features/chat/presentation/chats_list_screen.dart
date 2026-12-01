@@ -105,8 +105,7 @@ class _ChatsListScreenState extends State<ChatsListScreen> {
         : List.of(ChatThreadItem.mockThreads);
   }
 
-  Future<void> _openThread(int index) async {
-    final thread = _threads[index];
+  Future<void> _openThread(ChatThreadItem thread) async {
     final updatedMessages = await Navigator.of(context).push<List<ChatMessageItem>>(
       MaterialPageRoute(
         builder: (_) => ChatConversationScreen(
@@ -122,7 +121,9 @@ class _ChatsListScreenState extends State<ChatsListScreen> {
     if (!mounted) return;
     setState(() {
       final msgs = updatedMessages ?? thread.messages;
-      _threads[index] = ChatThreadItem(
+      final idx = _threads.indexWhere((t) => t.id == thread.id);
+      if (idx == -1) return;
+      _threads[idx] = ChatThreadItem(
         id: thread.id,
         peerName: thread.peerName,
         peerRoleLabel: thread.peerRoleLabel,
@@ -180,7 +181,7 @@ class _ChatsListScreenState extends State<ChatsListScreen> {
                       itemCount: activeThreads.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (_, index) =>
-                          _buildThreadCard(activeThreads[index], index),
+                          _buildThreadCard(activeThreads[index]),
                     ),
             ),
           ],
@@ -231,12 +232,12 @@ class _ChatsListScreenState extends State<ChatsListScreen> {
     );
   }
 
-  Widget _buildThreadCard(ChatThreadItem thread, int index) {
+  Widget _buildThreadCard(ChatThreadItem thread) {
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        onTap: () => _openThread(index),
+        onTap: () => _openThread(thread),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

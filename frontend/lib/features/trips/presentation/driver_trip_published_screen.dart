@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:blablacar_ru/features/trips/domain/trip_creation_draft.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_return_trip_screen.dart';
-import 'package:blablacar_ru/features/trips/presentation/driver_my_orders_screen.dart';
 
 class DriverTripPublishedScreen extends StatelessWidget {
   final TripCreationDraft draft;
@@ -19,9 +18,11 @@ class DriverTripPublishedScreen extends StatelessWidget {
       builder: (ctx) => Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Container(
-          width: 343,
-          padding: const EdgeInsets.all(16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 343),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
           decoration: ShapeDecoration(
             color: Colors.white,
             shape: RoundedRectangleBorder(
@@ -257,6 +258,7 @@ class DriverTripPublishedScreen extends StatelessWidget {
             ],
           ),
         ),
+        ),
       ),
     );
   }
@@ -276,11 +278,7 @@ class DriverTripPublishedScreen extends StatelessWidget {
   }
 
   void _onViewMyOrders(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => DriverMyOrdersScreen(draft: draft),
-      ),
-    );
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   @override
@@ -485,20 +483,6 @@ class DriverTripPublishedScreen extends StatelessWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 8),
-
-                    // Home indicator
-                    Container(
-                      width: 139,
-                      height: 5,
-                      margin: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: ShapeDecoration(
-                        color: const Color(0xFF0C0C0C),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(100),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),

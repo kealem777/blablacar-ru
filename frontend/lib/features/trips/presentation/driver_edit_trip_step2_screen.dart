@@ -166,7 +166,12 @@ class _DriverEditTripStep2ScreenState extends State<DriverEditTripStep2Screen> {
                   topRight: Radius.circular(16),
                 ),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                8 + MediaQuery.of(ctx).padding.bottom,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -381,7 +386,12 @@ class _DriverEditTripStep2ScreenState extends State<DriverEditTripStep2Screen> {
                   topRight: Radius.circular(16),
                 ),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                8 + MediaQuery.of(ctx).padding.bottom,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -664,7 +674,7 @@ class _DriverEditTripStep2ScreenState extends State<DriverEditTripStep2Screen> {
                       const Align(
                         alignment: Alignment.centerRight,
                         child: Text(
-                          'Шаг 2 из 4',
+                          'Шаг 2 из 6',
                           textAlign: TextAlign.right,
                           style: TextStyle(
                             color: Color(0xFF0C0C0C),
@@ -1345,20 +1355,6 @@ class _DriverEditTripStep2ScreenState extends State<DriverEditTripStep2Screen> {
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Home indicator
-                    Container(
-                      width: 139,
-                      height: 5,
-                      margin: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: ShapeDecoration(
-                        color: const Color(0xFF0C0C0C),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(100),
-                        ),
-                      ),
                     ),
                   ],
                 ),

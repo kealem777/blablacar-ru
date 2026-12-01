@@ -42,7 +42,14 @@ class _ProfileRoleSelectionScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope<AppUserRole>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          Navigator.of(context).pop(_selectedRole);
+        }
+      },
+      child: Scaffold(
       backgroundColor: const Color(0xFFF1F2F3),
       body: SafeArea(
         bottom: false,
@@ -89,19 +96,7 @@ class _ProfileRoleSelectionScreenState
                       ),
                     ),
                   ),
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF7F7F8),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.more_horiz_rounded,
-                      color: Color(0xFF0C0C0C),
-                      size: 22,
-                    ),
-                  ),
+                  const SizedBox(width: 40),
                 ],
               ),
             ),
@@ -121,6 +116,7 @@ class _ProfileRoleSelectionScreenState
           ],
         ),
       ),
+    ),
     );
   }
 

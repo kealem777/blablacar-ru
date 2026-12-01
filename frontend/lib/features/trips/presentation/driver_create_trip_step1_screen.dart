@@ -110,11 +110,11 @@ class _DriverCreateTripStep1ScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Step Indicator: "Шаг 1 из 4" aligned right
+                      // Step Indicator: "Шаг 1 из 6" aligned right
                       Align(
                         alignment: Alignment.centerRight,
                         child: const Text(
-                          'Шаг 1 из 4',
+                          'Шаг 1 из 6',
                           style: TextStyle(
                             color: Color(0xFF0C0C0C),
                             fontSize: 15,
@@ -149,7 +149,7 @@ class _DriverCreateTripStep1ScreenState
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           width: double.infinity,
-                          height: 108,
+                          constraints: const BoxConstraints(minHeight: 108),
                           padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
                             color: Colors.white,
@@ -210,7 +210,7 @@ class _DriverCreateTripStep1ScreenState
                                         ),
                                         SizedBox(height: 4),
                                         Text(
-                                          'Найти водителя для себя',
+                                          'Легковой автомобиль (до 4 мест)',
                                           style: TextStyle(
                                             color: Color(0x7F0C0C0C),
                                             fontSize: 15,
@@ -252,7 +252,7 @@ class _DriverCreateTripStep1ScreenState
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           width: double.infinity,
-                          height: 108,
+                          constraints: const BoxConstraints(minHeight: 108),
                           padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
                             color: Colors.white,
@@ -313,7 +313,7 @@ class _DriverCreateTripStep1ScreenState
                                         ),
                                         SizedBox(height: 4),
                                         Text(
-                                          'Отправить груз или посылку',
+                                          'Микроавтобус или автобус (от 5 мест)',
                                           style: TextStyle(
                                             color: Color(0x7F0C0C0C),
                                             fontSize: 15,

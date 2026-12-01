@@ -168,7 +168,9 @@ class _CitySelectionScreenState extends State<CitySelectionScreen> {
             top: 24,
             left: 20,
             right: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom +
+                MediaQuery.of(ctx).padding.bottom +
+                24,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

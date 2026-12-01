@@ -120,48 +120,63 @@ class PassengerProfileScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.star_rounded,
-                          size: 16,
-                          color: Color(0xFFEBC942),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _ratingSummary.hasReviews
-                              ? _ratingSummary.formattedRating
-                              : '5 звезд, нет отзывов',
-                          style: const TextStyle(
-                            color: Color(0xFF0C0C0C),
-                            fontSize: 15,
-                            fontFamily: 'Gilroy',
-                            fontWeight: FontWeight.w400,
-                            height: 1.33,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 16,
+                                color: Color(0xFFFFB800),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                _ratingSummary.hasReviews
+                                    ? _ratingSummary.formattedRating
+                                    : '5 звезд, нет отзывов',
+                                style: const TextStyle(
+                                  color: Color(0xFF0C0C0C),
+                                  fontSize: 15,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w400,
+                                  height: 1.33,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        Container(
-                          width: 3,
-                          height: 3,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF0C0C0C),
-                            shape: BoxShape.circle,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 3,
+                                height: 3,
+                                margin: const EdgeInsets.only(right: 6),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF0C0C0C),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              Text(
+                                '$tripsCount ${_pluralTrips(tripsCount)}',
+                                style: const TextStyle(
+                                  color: Color(0xFF0C0C0C),
+                                  fontSize: 15,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w400,
+                                  height: 1.33,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '$tripsCount ${_pluralTrips(tripsCount)}',
-                          style: const TextStyle(
-                            color: Color(0xFF0C0C0C),
-                            fontSize: 15,
-                            fontFamily: 'Gilroy',
-                            fontWeight: FontWeight.w400,
-                            height: 1.33,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 20),
 

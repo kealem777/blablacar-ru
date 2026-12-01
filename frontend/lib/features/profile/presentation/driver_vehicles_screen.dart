@@ -242,13 +242,29 @@ class _DriverVehiclesScreenState extends ConsumerState<DriverVehiclesScreen> {
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
             onTap: () async {
-              final deleted = await Navigator.of(context).push<bool>(
+              final result = await Navigator.of(context).push<Object?>(
                 MaterialPageRoute(
                   builder: (_) => DriverVehicleDetailsScreen(vehicle: v),
                 ),
               );
-              if (deleted == true && mounted) {
+              if (!mounted) return;
+              if (result == true) {
                 setState(() => _vehicles.removeAt(index));
+                final nextCar = _vehicles.isNotEmpty ? _vehicles.first : null;
+                try {
+                  await ref.read(authControllerProvider.notifier).updateProfile(
+                        carModel: nextCar?.modelName ?? '',
+                        carPlate: nextCar?.plateNumber ?? '',
+                      );
+                } catch (_) {}
+              } else if (result is DriverVehicleItem) {
+                setState(() => _vehicles[index] = result);
+                try {
+                  await ref.read(authControllerProvider.notifier).updateProfile(
+                        carModel: result.modelName,
+                        carPlate: result.plateNumber,
+                      );
+                } catch (_) {}
               }
             },
             borderRadius: BorderRadius.circular(12),

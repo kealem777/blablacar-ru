@@ -131,7 +131,12 @@ class _DriverCreateTripStep2ScreenState
                   topRight: Radius.circular(16),
                 ),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                8 + MediaQuery.of(ctx).padding.bottom,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -390,7 +395,12 @@ class _DriverCreateTripStep2ScreenState
                   topRight: Radius.circular(16),
                 ),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                8 + MediaQuery.of(ctx).padding.bottom,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -760,7 +770,7 @@ class _DriverCreateTripStep2ScreenState
                       Align(
                         alignment: Alignment.centerRight,
                         child: const Text(
-                          'Шаг 2 из 4',
+                          'Шаг 2 из 6',
                           style: TextStyle(
                             color: Color(0xFF0C0C0C),
                             fontSize: 15,

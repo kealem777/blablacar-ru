@@ -293,6 +293,7 @@ class _PassengerAddressPickerSheetState
               ],
             ),
           ),
+          SizedBox(height: MediaQuery.of(context).padding.bottom),
         ],
       ),
     );

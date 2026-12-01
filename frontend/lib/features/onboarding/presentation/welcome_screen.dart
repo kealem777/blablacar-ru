@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:blablacar_ru/features/city_selection/presentation/city_selection_screen.dart';
 import 'package:blablacar_ru/features/auth/presentation/login_screen.dart';
+import 'package:blablacar_ru/features/home/presentation/home_screen.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final screenSize = MediaQuery.sizeOf(context);
+    final logoSize = (screenSize.height * 0.34).clamp(180.0, 290.0);
+
     return Scaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: const Color(0xFF1EB74D),
@@ -18,11 +23,11 @@ class WelcomeScreen extends StatelessWidget {
             children: [
               const Spacer(flex: 2),
 
-              // Central Emblem & Logo from Figma
+              // Central Emblem & Logo from Figma (responsive height/width)
               Center(
                 child: SizedBox(
-                  width: 299,
-                  height: 299,
+                  width: logoSize,
+                  height: logoSize,
                   child: Image.asset(
                     'assets/images/logo_pin.png',
                     fit: BoxFit.contain,
@@ -47,9 +52,9 @@ class WelcomeScreen extends StatelessWidget {
               const SizedBox(height: 12),
 
               // Subtitle
-              const SizedBox(
-                width: 343,
-                child: Text(
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 343),
+                child: const Text(
                   'Попутчики и посылки по вашему маршруту',
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -157,7 +162,22 @@ class WelcomeScreen extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const CitySelectionScreen(),
+                            builder: (ctx) => CitySelectionScreen(
+                              onCitySelected: (city) {
+                                Navigator.pushAndRemoveUntil(
+                                  ctx,
+                                  MaterialPageRoute(
+                                    builder: (_) => HomeScreen(
+                                      userName: 'Гость',
+                                      phoneNumber: '',
+                                      selectedCity: city,
+                                      role: UserTripRole.passenger,
+                                    ),
+                                  ),
+                                  (route) => false,
+                                );
+                              },
+                            ),
                           ),
                         );
                       },

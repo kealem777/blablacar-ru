@@ -279,22 +279,24 @@ class _SmsVerificationScreenState extends ConsumerState<SmsVerificationScreen> {
 
                       const SizedBox(height: 24),
 
-                      // 6 Digits Input Row matching Figma state with green borders:
-                      // width: 52, height: 52, borderRadius: 12, border: #1EB74D
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(6, (index) {
-                          final text = _controllers[index].text;
-                          final hasValue = text.isNotEmpty;
-                          final isFocused = _focusNodes[index].hasFocus;
+                      // 6 Digits Input Row matching Figma state with green borders (responsive 320-430dp)
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 344),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(6, (index) {
+                              final text = _controllers[index].text;
+                              final hasValue = text.isNotEmpty;
+                              final isFocused = _focusNodes[index].hasFocus;
 
-                          return Container(
-                            width: 52,
-                            height: 52,
-                            margin: EdgeInsets.only(
-                              left: index == 0 ? 0 : 2,
-                              right: index == 5 ? 0 : 2,
-                            ),
+                              return Expanded(
+                                child: Container(
+                                  height: 52,
+                                  margin: EdgeInsets.only(
+                                    left: index == 0 ? 0 : 3,
+                                    right: index == 5 ? 0 : 3,
+                                  ),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: Colors.white,
@@ -368,15 +370,21 @@ class _SmsVerificationScreenState extends ConsumerState<SmsVerificationScreen> {
                                 ),
                               ],
                             ),
-                          );
-                        }),
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
                       ),
 
                       const SizedBox(height: 24),
 
-                      // Resend Code / Not received Row matching Figma states
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      // Resend Code / Not received Wrap matching Figma states (no overflow on 360dp)
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
                           Text(
                             (_secondsLeft > 0 && !_isCodeComplete)
@@ -389,7 +397,6 @@ class _SmsVerificationScreenState extends ConsumerState<SmsVerificationScreen> {
                               height: 1.33,
                             ),
                           ),
-                          const SizedBox(width: 8),
                           InkWell(
                             onTap: () {
                               if (_secondsLeft == 0) {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/booking_model.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/widgets/mapbox_route_map.dart';
+import '../../chat/presentation/chat_conversation_screen.dart';
 import 'passenger_account_blocked_screen.dart';
 import 'passenger_booking_success_screen.dart';
 import 'passenger_trips_screen.dart';
@@ -752,14 +753,18 @@ class _PassengerTripDetailsScreenState
                 color: const Color(0xFF95969C),
               ),
               const SizedBox(width: 6),
-              Text(
-                trip.vehicleName,
-                style: const TextStyle(
-                  color: Color(0xFF0C0C0C),
-                  fontSize: 15,
-                  fontFamily: 'Gilroy',
-                  fontWeight: FontWeight.w400,
-                  height: 1.33,
+              Flexible(
+                child: Text(
+                  trip.vehicleName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFF0C0C0C),
+                    fontSize: 15,
+                    fontFamily: 'Gilroy',
+                    fontWeight: FontWeight.w400,
+                    height: 1.33,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -893,16 +898,20 @@ class _PassengerTripDetailsScreenState
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Минимальная стоимость посадки',
-                  style: TextStyle(
-                    color: Color(0xFF61636B),
-                    fontSize: 13,
-                    fontFamily: 'Gilroy',
-                    fontWeight: FontWeight.w400,
-                    height: 1.38,
+                const Flexible(
+                  child: Text(
+                    'Минимальная стоимость посадки',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Color(0xFF61636B),
+                      fontSize: 13,
+                      fontFamily: 'Gilroy',
+                      fontWeight: FontWeight.w400,
+                      height: 1.38,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   '${trip.minBoardingPrice} ₽',
                   style: const TextStyle(
@@ -923,16 +932,20 @@ class _PassengerTripDetailsScreenState
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Между остановками',
-                  style: TextStyle(
-                    color: Color(0xFF0C0C0C),
-                    fontSize: 15,
-                    fontFamily: 'Gilroy',
-                    fontWeight: FontWeight.w400,
-                    height: 1.33,
+                const Flexible(
+                  child: Text(
+                    'Между остановками',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Color(0xFF0C0C0C),
+                      fontSize: 15,
+                      fontFamily: 'Gilroy',
+                      fontWeight: FontWeight.w400,
+                      height: 1.33,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 GestureDetector(
                   onTap: () => setState(
                     () => _segmentPricesExpanded = !_segmentPricesExpanded,
@@ -1377,6 +1390,15 @@ class _PassengerTripDetailsScreenState
                         : (widget.onCancelBookingTap ??
                             () async {
                               if (liveBooking != null) {
+                                final refundTotal =
+                                    liveBooking.isPaid ? liveBooking.totalPriceRub : null;
+                                final firstConfirm =
+                                    await showPassengerCancelWithLimitDialog(
+                                  context,
+                                  cancellationsIn30Days: 0,
+                                  refundAmount: refundTotal,
+                                );
+                                if (firstConfirm != true || !context.mounted) return;
                                 await _handleCancelLiveBooking(liveBooking);
                                 return;
                               }
@@ -1461,11 +1483,14 @@ class _PassengerTripDetailsScreenState
                             ? () => _handlePayBooking(liveBooking)
                             : (widget.onMessageDriverTap ??
                                 () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Открытие чата с водителем'),
-                                      backgroundColor: Color(0xFF1EB74D),
-                                      duration: Duration(seconds: 2),
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => ChatConversationScreen(
+                                        peerName: trip.driverName,
+                                        peerRoleLabel: 'Водитель',
+                                        routeSummary:
+                                            '${trip.startPoint} → ${trip.endPoint}',
+                                      ),
                                     ),
                                   );
                                 })),

@@ -275,14 +275,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 height: 1.38,
                               ),
                             ),
-                            const TextSpan(
+                            TextSpan(
                               text: 'политикой конфиденциальности',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 color: Color(0xFF1EB74D),
                                 fontSize: 13,
                                 fontWeight: FontWeight.w400,
                                 height: 1.38,
                               ),
+                              recognizer: TapGestureRecognizer()
+                                ..onTap = () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const TermsOfUseScreen(),
+                                    ),
+                                  );
+                                },
                             ),
                           ],
                         ),

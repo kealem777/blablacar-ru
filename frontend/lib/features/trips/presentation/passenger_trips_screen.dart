@@ -678,26 +678,33 @@ class _PassengerTripCard extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.calendar_today_rounded,
-                          size: 14,
-                          color: Color(0xFF95969C),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          trip.departureLabel,
-                          style: const TextStyle(
-                            color: Color(0xFF0C0C0C),
-                            fontSize: 15,
-                            fontFamily: 'Gilroy',
-                            fontWeight: FontWeight.w400,
-                            height: 1.33,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.calendar_today_rounded,
+                            size: 14,
+                            color: Color(0xFF95969C),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              trip.departureLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF0C0C0C),
+                                fontSize: 15,
+                                fontFamily: 'Gilroy',
+                                fontWeight: FontWeight.w400,
+                                height: 1.33,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,

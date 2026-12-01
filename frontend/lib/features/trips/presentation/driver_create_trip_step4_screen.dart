@@ -67,7 +67,9 @@ class _DriverCreateTripStep4ScreenState
             left: 20,
             right: 20,
             top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom +
+                MediaQuery.of(ctx).padding.bottom +
+                20,
           ),
           decoration: const BoxDecoration(
             color: Colors.white,
@@ -327,7 +329,7 @@ class _DriverCreateTripStep4ScreenState
                       child: Align(
                         alignment: Alignment.centerRight,
                         child: Text(
-                          'Шаг 4 из 4',
+                          'Шаг 4 из 6',
                           textAlign: TextAlign.right,
                           style: const TextStyle(
                             color: Color(0xFF0C0C0C),
@@ -733,19 +735,6 @@ class _DriverCreateTripStep4ScreenState
                               height: 1.33,
                             ),
                           ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Home indicator
-                    Container(
-                      width: 139,
-                      height: 5,
-                      decoration: ShapeDecoration(
-                        color: const Color(0xFF0C0C0C),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(100),
                         ),
                       ),
                     ),

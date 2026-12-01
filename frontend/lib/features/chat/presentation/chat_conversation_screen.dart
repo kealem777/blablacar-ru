@@ -92,7 +92,14 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     final canSend =
         _inputController.text.trim().isNotEmpty && !widget.isTripCompleted;
 
-    return Scaffold(
+    return PopScope<List<ChatMessageItem>>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          Navigator.of(context).pop(_messages);
+        }
+      },
+      child: Scaffold(
       backgroundColor: const Color(0xFFF1F2F3),
       body: SafeArea(
         bottom: false,
@@ -314,6 +321,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 

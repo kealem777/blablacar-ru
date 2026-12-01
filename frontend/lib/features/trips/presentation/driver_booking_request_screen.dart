@@ -649,6 +649,8 @@ class _DriverBookingRequestScreenState
                     phoneNumber: widget.passengerPhone,
                     rating: widget.passengerRating.replaceAll('.', ','),
                     tripsCount: widget.passengerTripsCount,
+                    showContactInfo: false,
+                    showChatButton: false,
                     pickupPoint: widget.passengerPickup,
                     dropoffPoint: widget.passengerDropoff,
                   ),

@@ -326,14 +326,18 @@ class DriverVehicleDetailsScreen extends StatelessWidget {
                     width: double.infinity,
                     height: 44,
                     child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.of(context).push(
+                      onPressed: () async {
+                        final updated =
+                            await Navigator.of(context).push<DriverVehicleItem>(
                           MaterialPageRoute(
                             builder: (_) => DriverAddVehicleScreen(
                               initialVehicle: vehicle,
                             ),
                           ),
                         );
+                        if (updated != null && context.mounted) {
+                          Navigator.of(context).pop(updated);
+                        }
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF1EB74D),
@@ -360,7 +364,32 @@ class DriverVehicleDetailsScreen extends StatelessWidget {
                     width: double.infinity,
                     height: 44,
                     child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(true),
+                      onPressed: () async {
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Удалить транспорт?'),
+                            content: Text(
+                                'Удалить ${vehicle.modelName} (${vehicle.plateNumber}) из профиля?'),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Отмена'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: const Color(0xFFEB4244),
+                                ),
+                                child: const Text('Удалить'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirm == true && context.mounted) {
+                          Navigator.of(context).pop(true);
+                        }
+                      },
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFFEB4244),
                         side: const BorderSide(

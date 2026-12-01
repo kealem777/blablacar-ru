@@ -37,6 +37,16 @@ class DriverProfileScreen extends StatelessWidget {
         reviewsCount: reviewsCount,
       );
 
+  String _pluralTrips(int count) {
+    final mod10 = count % 10;
+    final mod100 = count % 100;
+    if (mod10 == 1 && mod100 != 11) return 'поездка';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return 'поездки';
+    }
+    return 'поездок';
+  }
+
   void _showComingSoon(BuildContext context, String title) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -122,48 +132,63 @@ class DriverProfileScreen extends StatelessWidget {
                   const SizedBox(height: 2),
 
                   // Rating + Trips count
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.star_rounded,
-                        size: 16,
-                        color: Color(0xFFFFB800),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        _ratingSummary.hasReviews
-                            ? _ratingSummary.formattedRating
-                            : '5 звезд, нет отзывов',
-                        style: const TextStyle(
-                          color: Color(0xFF0C0C0C),
-                          fontSize: 15,
-                          fontFamily: 'Gilroy',
-                          fontWeight: FontWeight.w400,
-                          height: 1.33,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.star_rounded,
+                              size: 16,
+                              color: Color(0xFFFFB800),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _ratingSummary.hasReviews
+                                  ? _ratingSummary.formattedRating
+                                  : '5 звезд, нет отзывов',
+                              style: const TextStyle(
+                                color: Color(0xFF0C0C0C),
+                                fontSize: 15,
+                                fontFamily: 'Gilroy',
+                                fontWeight: FontWeight.w400,
+                                height: 1.33,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      Container(
-                        width: 3,
-                        height: 3,
-                        margin: const EdgeInsets.symmetric(horizontal: 6),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF0C0C0C),
-                          shape: BoxShape.circle,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 3,
+                              height: 3,
+                              margin: const EdgeInsets.only(right: 6),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF0C0C0C),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            Text(
+                              '$tripsCount ${_pluralTrips(tripsCount)}',
+                              style: const TextStyle(
+                                color: Color(0xFF0C0C0C),
+                                fontSize: 15,
+                                fontFamily: 'Gilroy',
+                                fontWeight: FontWeight.w400,
+                                height: 1.33,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      Text(
-                        '$tripsCount поездок',
-                        style: const TextStyle(
-                          color: Color(0xFF0C0C0C),
-                          fontSize: 15,
-                          fontFamily: 'Gilroy',
-                          fontWeight: FontWeight.w400,
-                          height: 1.33,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 20),
 

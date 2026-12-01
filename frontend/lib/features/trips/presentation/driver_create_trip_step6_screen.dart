@@ -224,9 +224,11 @@ class _DriverCreateTripStep6ScreenState
       builder: (ctx) => Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Container(
-          width: 343,
-          padding: const EdgeInsets.all(16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 343),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
           decoration: ShapeDecoration(
             color: const Color(0xFFF1F2F3),
             shape: RoundedRectangleBorder(
@@ -429,6 +431,7 @@ class _DriverCreateTripStep6ScreenState
               ),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -832,19 +835,6 @@ class _DriverCreateTripStep6ScreenState
                         ],
                       ),
                     ),
-
-                    // Home indicator
-                    Container(
-                      width: 139,
-                      height: 5,
-                      margin: const EdgeInsets.only(bottom: 8),
-                      decoration: ShapeDecoration(
-                        color: const Color(0xFF0C0C0C),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(100),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -879,16 +869,20 @@ class _DriverCreateTripStep6ScreenState
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: Color(0x7F0C0C0C),
-              fontSize: 15,
-              fontFamily: 'Gilroy',
-              fontWeight: FontWeight.w400,
-              height: 1.33,
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Color(0x7F0C0C0C),
+                fontSize: 15,
+                fontFamily: 'Gilroy',
+                fontWeight: FontWeight.w400,
+                height: 1.33,
+              ),
             ),
           ),
+          const SizedBox(width: 8),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1221,19 +1215,6 @@ class _DriverCreateTripStep6ScreenState
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Home indicator
-                    Container(
-                      width: 139,
-                      height: 5,
-                      decoration: ShapeDecoration(
-                        color: const Color(0xFF0C0C0C),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(100),
-                        ),
                       ),
                     ),
                   ],

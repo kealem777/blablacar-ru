@@ -139,12 +139,16 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
                               color: Color(0xFF1EB74D),
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              '${widget.selectedCity} • ${widget.role == UserTripRole.driver ? 'Водитель' : 'Пассажир'}',
-                              style: const TextStyle(
-                                color: Color(0xFF1EB74D),
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
+                            Flexible(
+                              child: Text(
+                                '${widget.selectedCity} • ${widget.role == UserTripRole.driver ? 'Водитель' : 'Пассажир'}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xFF1EB74D),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
