@@ -28,6 +28,14 @@ router.get('/health', async (_req, res) => {
   });
 });
 
+router.get('/config', (_req, res) => {
+  // Публичный токен Mapbox (pk.*) — хранится в переменной окружения, не в git.
+  res.status(200).json({
+    ok: true,
+    mapbox_token: process.env.MAPBOX_PUBLIC_TOKEN ?? '',
+  });
+});
+
 router.use('/auth', authRoutes);
 router.use('/users', usersRoutes);
 router.use('/trips', tripsRoutes);

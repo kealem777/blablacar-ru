@@ -23,11 +23,8 @@ export function createApp() {
   app.use(globalRateLimiter);
 
   app.get('/', (_req, res) => {
-    res.status(200).json({
-      ok: true,
-      name: 'БЛАБЛАКАР.РУ (Путь) REST API',
-      health: '/api/v1/health',
-    });
+    // PWA (Flutter Web) лежит в public/ — открываем её с корня.
+    res.redirect(302, '/index.html');
   });
 
   app.use('/api/v1', v1Routes);

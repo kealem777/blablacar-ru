@@ -1,4 +1,4 @@
-import 'package:dio/dio.dart';
+﻿import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -10,7 +10,7 @@ import '../theme/app_theme.dart';
 /// Виджет карты маршрута Mapbox (посадка А -> высадка Б + линия маршрута).
 ///
 /// Использует тайлы и Directions API Mapbox при наличии публичного токена
-/// `AppConfig.mapboxToken` (`pk.*`), а при его отсутствии автоматически
+/// `AppConfig.effectiveMapboxToken` (`pk.*`), а при его отсутствии автоматически
 /// переключается на публичные тайлы Carto Voyager / OSM — работает стабильно
 /// за пределами РФ без VPN.
 class MapboxRouteMap extends StatefulWidget {
@@ -49,8 +49,8 @@ class _MapboxRouteMapState extends State<MapboxRouteMap> {
       : const LatLng(51.6608, 39.2003); // Воронеж
 
   bool get _hasMapboxToken =>
-      AppConfig.mapboxToken.trim().startsWith('pk.') &&
-      AppConfig.mapboxToken.trim().length > 20;
+      AppConfig.effectiveMapboxToken.trim().startsWith('pk.') &&
+      AppConfig.effectiveMapboxToken.trim().length > 20;
 
   @override
   void initState() {
@@ -69,7 +69,7 @@ class _MapboxRouteMapState extends State<MapboxRouteMap> {
 
   Future<void> _loadDirectionsIfAvailable() async {
     if (!_hasMapboxToken) return;
-    final token = AppConfig.mapboxToken.trim();
+    final token = AppConfig.effectiveMapboxToken.trim();
     final url =
         'https://api.mapbox.com/directions/v5/mapbox/driving/'
         '${_start.longitude},${_start.latitude};${_end.longitude},${_end.latitude}'
@@ -129,7 +129,7 @@ class _MapboxRouteMapState extends State<MapboxRouteMap> {
     );
     final polylinePoints = _roadPolyline ?? _buildFallbackArc();
     final tileUrl = _hasMapboxToken
-        ? 'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}@2x?access_token=${AppConfig.mapboxToken.trim()}'
+        ? 'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}@2x?access_token=${AppConfig.effectiveMapboxToken.trim()}'
         : 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
 
     return ClipRRect(

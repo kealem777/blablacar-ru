@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:blablacar_ru/core/config/app_config.dart';
 import 'package:blablacar_ru/core/providers/app_providers.dart';
 import 'package:blablacar_ru/core/theme/app_theme.dart';
 import 'package:blablacar_ru/features/home/presentation/home_screen.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/welcome_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppConfig.loadRuntimeConfig();
   runApp(const ProviderScope(child: BlaBlaCarApp()));
 }
 
