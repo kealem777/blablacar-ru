@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
+import 'package:blablacar_ru/features/trips/presentation/driver_create_trip_step1_screen.dart';
+import 'package:blablacar_ru/features/trips/presentation/driver_my_orders_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final String userName;
@@ -228,16 +230,24 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            _currentRole == UserTripRole.driver
-                                ? 'Форма создания поездки'
-                                : 'Поиск доступных маршрутов по городу ${widget.selectedCity}',
+                      if (_currentRole == UserTripRole.driver) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                const DriverCreateTripStep1Screen(),
                           ),
-                          backgroundColor: const Color(0xFF1EB74D),
-                        ),
-                      );
+                        );
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Поиск доступных маршрутов по городу ${widget.selectedCity}',
+                            ),
+                            backgroundColor: const Color(0xFF1EB74D),
+                          ),
+                        );
+                      }
                     },
                     child: Text(
                       _currentRole == UserTripRole.driver
@@ -493,6 +503,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildMyTripsTab() {
+    if (_currentRole == UserTripRole.driver) {
+      return const DriverMyOrdersScreen();
+    }
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
