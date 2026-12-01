@@ -14,6 +14,7 @@ class DriverProfileScreen extends StatelessWidget {
   final int unreadNotificationsCount;
   final bool isDriverMode;
   final VoidCallback? onSwitchRole;
+  final VoidCallback? onPersonalDataTap;
   final VoidCallback? onLogout;
 
   const DriverProfileScreen({
@@ -25,6 +26,7 @@ class DriverProfileScreen extends StatelessWidget {
     this.unreadNotificationsCount = 1,
     this.isDriverMode = true,
     this.onSwitchRole,
+    this.onPersonalDataTap,
     this.onLogout,
   });
 
@@ -133,7 +135,7 @@ class DriverProfileScreen extends StatelessWidget {
                       Text(
                         _ratingSummary.hasReviews
                             ? _ratingSummary.formattedRating
-                            : '5 звёзд, нет отзывов',
+                            : '5 звезд, нет отзывов',
                         style: const TextStyle(
                           color: Color(0xFF0C0C0C),
                           fontSize: 15,
@@ -179,15 +181,16 @@ class DriverProfileScreen extends StatelessWidget {
                     icon: Icons.account_circle_rounded,
                     title: 'Личные данные',
                     subtitle: 'Имя, фото',
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => ProfilePersonalDataScreen(
-                            initialName: userName,
-                          ),
-                        ),
-                      );
-                    },
+                    onTap: onPersonalDataTap ??
+                        () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ProfilePersonalDataScreen(
+                                initialName: userName,
+                              ),
+                            ),
+                          );
+                        },
                   ),
                   const SizedBox(height: 10),
                   if (isDriverMode) ...[

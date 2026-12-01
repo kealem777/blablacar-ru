@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:blablacar_ru/core/models/trip_model.dart';
+import 'package:blablacar_ru/core/providers/app_providers.dart';
 import 'package:blablacar_ru/features/trips/domain/trip_creation_draft.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_create_trip_step1_screen.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_trip_details_screen.dart';
 
 /// Screen: "Мои заказы" (My Orders)
-/// Allows the driver to view active and completed bookings,
-/// inspect parcel vs passenger orders, and open trip editing.
-class DriverMyOrdersScreen extends StatefulWidget {
+/// Allows the driver to view active and completed trips,
+/// inspect passenger requests, and open trip details.
+class DriverMyOrdersScreen extends ConsumerStatefulWidget {
   final bool showSavedToast;
   final bool showBottomNav;
   final bool isEmptyState;
@@ -21,65 +24,78 @@ class DriverMyOrdersScreen extends StatefulWidget {
   });
 
   @override
-  State<DriverMyOrdersScreen> createState() => _DriverMyOrdersScreenState();
+  ConsumerState<DriverMyOrdersScreen> createState() =>
+      _DriverMyOrdersScreenState();
 }
 
-class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
+class _DriverMyOrdersScreenState extends ConsumerState<DriverMyOrdersScreen> {
   int _selectedTab = 0; // 0: Активные, 1: Завершенные
   late bool _showToast;
-  late TripCreationDraft _draft;
 
   @override
   void initState() {
     super.initState();
     _showToast = widget.showSavedToast;
-    _draft = widget.draft ??
-        TripCreationDraft(
-          vehicleType: TripVehicleType.car,
-          departurePoint: 'Улица Солнечная, дом 12',
-          destinationPoint: 'Улица Лунная, дом 5',
-          intermediateStops: ['Улица Ленина, дом 5'],
-          departureDate: DateTime.now(),
-          departureTime: const TimeOfDay(hour: 8, minute: 0),
-          arrivalTime: const TimeOfDay(hour: 18, minute: 0),
-          basePrice: 600.0,
-          passengerSeats: 4,
-          allowsPets: true,
-          hasChildSeat: true,
-        );
   }
 
-  void _openTripDetails({
-    int bookedPassengersCount = 0,
-    bool isCompleted = false,
-  }) async {
+  TripCreationDraft _draftFromTrip(TripItem trip) {
+    final dep = trip.departureAt.toLocal();
+    final arr = (trip.arrivalAt ?? dep.add(const Duration(hours: 2))).toLocal();
+    return TripCreationDraft(
+      vehicleType: trip.isBus ? TripVehicleType.bus : TripVehicleType.car,
+      departurePoint: trip.fromSettlement,
+      destinationPoint: trip.toSettlement,
+      intermediateStops: trip.intermediateStops,
+      departureDate: dep,
+      departureTime: TimeOfDay(hour: dep.hour, minute: dep.minute),
+      arrivalTime: TimeOfDay(hour: arr.hour, minute: arr.minute),
+      passengerSeats: trip.seatsTotal,
+      basePrice: trip.priceRub.toDouble(),
+      boardingMinPrice: trip.boardingMinPriceRub.toDouble(),
+      allowsLuggage: trip.allowsLuggage,
+      allowsPets: trip.allowsPets,
+      hasChildSeat: trip.hasChildSeat,
+      allowsParcel: trip.allowsParcel,
+      bookingType: trip.isInstantBooking
+          ? BookingApprovalType.instant
+          : BookingApprovalType.standard,
+    );
+  }
+
+  Future<void> _openLiveTripDetails(TripItem trip) async {
+    final isCompleted =
+        trip.status == 'completed' || trip.status == 'cancelled';
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => DriverTripDetailsScreen(
-          draft: _draft,
-          bookedPassengersCount: bookedPassengersCount,
+          draft: _draftFromTrip(trip),
+          tripId: trip.id,
+          tripItem: trip,
+          bookedPassengersCount: (trip.seatsTotal - trip.seatsAvailable).clamp(0, trip.seatsTotal),
+          totalSeats: trip.seatsTotal,
           isCompleted: isCompleted,
         ),
       ),
     );
-
+    ref.invalidate(myDriverTripsProvider);
     if (result == true && mounted) {
-      setState(() {
-        _showToast = true;
-      });
+      setState(() => _showToast = true);
     }
   }
 
-  void _openCreateTripScreen() {
-    Navigator.of(context).push(
+  Future<void> _openCreateTripScreen() async {
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => const DriverCreateTripStep1Screen(),
       ),
     );
+    ref.invalidate(myDriverTripsProvider);
   }
 
   @override
   Widget build(BuildContext context) {
+    final asyncTrips =
+        widget.isEmptyState ? null : ref.watch(myDriverTripsProvider);
     return Scaffold(
       backgroundColor: const Color(0xFFF1F2F3),
       body: SafeArea(
@@ -97,19 +113,86 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
                 Expanded(
                   child: widget.isEmptyState
                       ? _buildEmptyState()
-                      : ListView(
-                          physics: const AlwaysScrollableScrollPhysics(
-                            parent: BouncingScrollPhysics(),
+                      : asyncTrips!.when(
+                          loading: () => const Center(
+                            child: CircularProgressIndicator(
+                              color: Color(0xFF1EB74D),
+                            ),
                           ),
-                          padding: const EdgeInsets.only(
-                            left: 16,
-                            right: 16,
-                            top: 4,
-                            bottom: 120, // space for bottom nav & toast
+                          error: (err, _) => Center(
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    err.toString(),
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Color(0xFF61636B),
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  ElevatedButton(
+                                    onPressed: () =>
+                                        ref.invalidate(myDriverTripsProvider),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF1EB74D),
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    child: const Text('Повторить'),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                          children: _selectedTab == 0
-                              ? _buildActiveOrderCards()
-                              : _buildCompletedOrderCards(),
+                          data: (trips) {
+                            final filtered = trips.where((t) {
+                              final active = t.status == 'scheduled' ||
+                                  t.status == 'in_progress';
+                              return _selectedTab == 0 ? active : !active;
+                            }).toList();
+
+                            return RefreshIndicator(
+                              color: const Color(0xFF1EB74D),
+                              onRefresh: () =>
+                                  ref.refresh(myDriverTripsProvider.future),
+                              child: filtered.isEmpty
+                                  ? ListView(
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(),
+                                      children: [
+                                        SizedBox(
+                                          height: MediaQuery.of(context)
+                                                  .size
+                                                  .height *
+                                              0.55,
+                                          child: _buildEmptyState(),
+                                        ),
+                                      ],
+                                    )
+                                  : ListView.separated(
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(
+                                        parent: BouncingScrollPhysics(),
+                                      ),
+                                      padding: const EdgeInsets.only(
+                                        left: 16,
+                                        right: 16,
+                                        top: 4,
+                                        bottom: 120,
+                                      ),
+                                      itemCount: filtered.length,
+                                      separatorBuilder: (_, _) =>
+                                          const SizedBox(height: 12),
+                                      itemBuilder: (_, index) =>
+                                          _buildLiveDriverTripCard(
+                                              filtered[index]),
+                                    ),
+                            );
+                          },
                         ),
                 ),
               ],
@@ -409,79 +492,32 @@ class _DriverMyOrdersScreenState extends State<DriverMyOrdersScreen> {
     );
   }
 
-  // MARK: - Active Order Cards
-  List<Widget> _buildActiveOrderCards() {
-    return [
-      // Card 1: Active driver trip without passenger bookings yet (editable)
-      _buildOrderCard(
-        orderNumber: '1231',
-        startAddress: 'Улица Солнечная, дом 12',
-        endAddress: 'Улица Лунная, дом 5',
-        arrivalTime: 'Прибытие ~18:00',
-        tags: const [
-          _OrderTag(icon: Icons.person_outline_rounded, label: '1 место'),
-          _OrderTag(icon: Icons.pets_rounded, label: 'С животными'),
-          _OrderTag(icon: Icons.child_care_rounded, label: 'Дет. кресло'),
-        ],
-        dateTimeLabel: '16 мая, 12:00–15:00',
-        priceLabel: '600 ₽',
-        onTap: () => _openTripDetails(bookedPassengersCount: 0),
-      ),
-
-      const SizedBox(height: 12),
-
-      // Card 2: Active driver trip with passenger/parcel responses ("3 отклика")
-      _buildOrderCard(
-        orderNumber: '1231',
-        startAddress: 'Улица Берёзовая, дом 10',
-        endAddress: 'Улица Тихая, дом 7',
-        parcelLabel: 'Посылка S',
-        responsesCount: 3,
-        dateTimeLabel: '16 мая, 12:00–15:00',
-        priceLabel: '600 ₽',
-        onTap: () => _openTripDetails(bookedPassengersCount: 3),
-      ),
-
-      const SizedBox(height: 12),
-
-      // Card 3: Completed item preview matching mockup
-      _buildOrderCard(
-        orderNumber: '1231',
-        badgeText: 'Завершен',
-        startAddress: 'Улица Звёздная, дом 8',
-        endAddress: 'Улица Радужная, дом 3',
-        arrivalTime: 'Прибытие ~18:00',
-        tags: const [
-          _OrderTag(icon: Icons.person_outline_rounded, label: '1 место'),
-          _OrderTag(icon: Icons.pets_rounded, label: 'С животными'),
-          _OrderTag(icon: Icons.child_care_rounded, label: 'Дет. кресло'),
-        ],
-        dateTimeLabel: '16 мая, 12:00–15:00',
-        priceLabel: '600 ₽',
-        onTap: () => _openTripDetails(isCompleted: true),
-      ),
-    ];
-  }
-
-  // MARK: - Completed Order Cards
-  List<Widget> _buildCompletedOrderCards() {
-    return [
-      _buildOrderCard(
-        orderNumber: '1231',
-        badgeText: 'Завершен',
-        startAddress: 'Улица Звёздная, дом 8',
-        endAddress: 'Улица Радужная, дом 3',
-        arrivalTime: 'Прибытие ~18:00',
-        tags: const [
-          _OrderTag(icon: Icons.person_outline_rounded, label: '1 место'),
-          _OrderTag(icon: Icons.pets_rounded, label: 'С животными'),
-          _OrderTag(icon: Icons.child_care_rounded, label: 'Дет. кресло'),
-        ],
-        dateTimeLabel: '16 мая, 12:00–15:00',
-        priceLabel: '600 ₽',
-        onTap: () => _openTripDetails(isCompleted: true),
-      ),
-    ];
+  Widget _buildLiveDriverTripCard(TripItem trip) {
+    final booked = (trip.seatsTotal - trip.seatsAvailable).clamp(0, trip.seatsTotal);
+    return _buildOrderCard(
+      orderNumber: trip.id.substring(0, 4).toUpperCase(),
+      badgeText: trip.status == 'completed'
+          ? 'Завершен'
+          : (trip.status == 'cancelled' ? 'Отменён' : null),
+      startAddress: trip.fromSettlement,
+      endAddress: trip.toSettlement,
+      arrivalTime: 'Прибытие ~${trip.arrivalTimeLabel}',
+      tags: [
+        _OrderTag(
+          icon: Icons.person_outline_rounded,
+          label: 'Свободно ${trip.seatsAvailable} из ${trip.seatsTotal}',
+        ),
+        if (trip.allowsPets)
+          const _OrderTag(icon: Icons.pets_rounded, label: 'С животными'),
+        if (trip.hasChildSeat)
+          const _OrderTag(
+              icon: Icons.child_care_rounded, label: 'Дет. кресло'),
+      ],
+      responsesCount: booked,
+      dateTimeLabel: '${trip.dateLabel}, ${trip.departureTimeLabel}',
+      priceLabel: '${trip.priceRub} ₽',
+      onTap: () => _openLiveTripDetails(trip),
+    );
   }
 
   // MARK: - Generic Order Card Builder

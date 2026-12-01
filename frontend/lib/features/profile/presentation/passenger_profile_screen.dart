@@ -132,7 +132,7 @@ class PassengerProfileScreen extends StatelessWidget {
                         Text(
                           _ratingSummary.hasReviews
                               ? _ratingSummary.formattedRating
-                              : '5 звёзд, нет отзывов',
+                              : '5 звезд, нет отзывов',
                           style: const TextStyle(
                             color: Color(0xFF0C0C0C),
                             fontSize: 15,

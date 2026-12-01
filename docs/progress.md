@@ -75,12 +75,18 @@
     - [x] `review_model.dart` + SQL-схема `docs/database_reviews_schema.sql` для полноценной БД; правило отображения «5 звёзд, нет отзывов» при отсутствии отзывов
   - [ ] Admin panel (staff, route publish/unpublish, suggestions)
   - [x] Static analysis (`flutter analyze lib` — 0 issues).
-- [ ] Test build (Windows/web + APK generation).
-- [ ] Prepare archive and delivery bundle instructions.
+- [x] Release APK build (`flutter build apk --release` -> `release/app-release.apk`).
+- [x] Clean source archive (`release/blablacar_ru_source.zip`) with `frontend/`, `backend/`, `README.md`, `docs/`.
 
 ## 2026-12-01 — Шаг 3 завершён
 - [x] Backend задеплоен: https://blablacar-ru.vercel.app/api/v1 (health: db connected)
 - [x] DATABASE_URL = Supabase Transaction pooler aws-1-eu-central-1.pooler.supabase.com:6543 (значение только в Vercel)
 - [x] Проверено вживую: /health, /trips, /auth/send-code, /auth/verify-code (111111), /users/me, /bookings, /bookings/:id/pay
-- [ ] Шаг 4: подключить Flutter frontend к живому API
+
+## 2026-12-01 — Шаг 4 и сдача проекта завершены
+- [x] `mobile_app/` переименован в `frontend/`, добавлен корневой `README.md` (по ТЗ v1.1)
+- [x] Подключены Dio (JWT + refresh + `X-App-Client`), Riverpod, `flutter_secure_storage`, `flutter_map` + Mapbox Directions & Tiles (публичный токен в `AppConfig`)
+- [x] Подключены авторизация (`111111`), профиль, поиск рейсов, бронирование, 1-click оплата, создание рейсов водителем, подтверждение/отклонение заявок
+- [x] `flutter analyze lib` — 0 issues
+- [x] Собран `release/app-release.apk` (55.18 МБ) и чистый архив исходников `release/blablacar_ru_source.zip` (2.04 МБ)
 

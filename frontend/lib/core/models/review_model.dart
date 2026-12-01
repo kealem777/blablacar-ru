@@ -62,7 +62,7 @@ class UserRatingSummary {
       effectiveRating.toStringAsFixed(1).replaceAll('.', ',');
 
   /// Short label for profile headers & cards:
-  /// - No reviews: "5 звёзд, нет отзывов" or "нет отзывов" alongside ★ 5,0
+  /// - No reviews: "5 звезд, нет отзывов" or "нет отзывов" alongside ★ 5,0
   String get reviewsLabel {
     if (!hasReviews) return 'нет отзывов';
     final mod10 = reviewsCount % 10;

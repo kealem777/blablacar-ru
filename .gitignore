@@ -26,7 +26,9 @@ build/
 .pub/
 /build/
 
-# Android
+# Android & Delivery artifacts
+release/
+*.zip
 *.apk
 *.aab
 **/android/.gradle/

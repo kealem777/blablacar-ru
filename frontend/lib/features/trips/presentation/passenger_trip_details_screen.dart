@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/models/booking_model.dart';
+import '../../../core/providers/app_providers.dart';
+import '../../../core/widgets/mapbox_route_map.dart';
 import 'passenger_account_blocked_screen.dart';
 import 'passenger_booking_success_screen.dart';
 import 'passenger_trips_screen.dart';
@@ -9,9 +13,10 @@ import 'widgets/passenger_send_parcel_sheet.dart';
 /// Screen: "Поездка" (Passenger Trip Details)
 /// Supports both browsing mode (total price only + "Забронировать место" / "Отправить посылку")
 /// and booked/paid mode (Monetization rule breakdown: Стоимость поездки, Комиссия, Оплата водителю
-/// + "Отменить бронь" / "Написать водителю").
-class PassengerTripDetailsScreen extends StatefulWidget {
+/// + "Оплатить" / "Отменить бронь" / "Написать водителю").
+class PassengerTripDetailsScreen extends ConsumerStatefulWidget {
   final PassengerTripOffer trip;
+  final BookingItem? initialBooking;
   final bool isBooked;
   final bool isCompleted;
   final int commissionAmount;
@@ -28,6 +33,7 @@ class PassengerTripDetailsScreen extends StatefulWidget {
   const PassengerTripDetailsScreen({
     super.key,
     required this.trip,
+    this.initialBooking,
     this.isBooked = false,
     this.isCompleted = false,
     this.commissionAmount = 50,
@@ -43,14 +49,22 @@ class PassengerTripDetailsScreen extends StatefulWidget {
   });
 
   @override
-  State<PassengerTripDetailsScreen> createState() =>
+  ConsumerState<PassengerTripDetailsScreen> createState() =>
       _PassengerTripDetailsScreenState();
 }
 
 class _PassengerTripDetailsScreenState
-    extends State<PassengerTripDetailsScreen> {
+    extends ConsumerState<PassengerTripDetailsScreen> {
   bool _stopsExpanded = false;
   bool _segmentPricesExpanded = false;
+  BookingItem? _activeBooking;
+  bool _isActionLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _activeBooking = widget.initialBooking;
+  }
 
   List<TripSegmentPrice> get _effectiveSegmentPrices {
     if (widget.trip.segmentPrices.isNotEmpty) {
@@ -160,6 +174,20 @@ class _PassengerTripDetailsScreenState
 
                         const SizedBox(height: 12),
 
+                        // Mapbox Route Map
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: MapboxRouteMap(
+                            fromCoords: trip.fromCoords,
+                            toCoords: trip.toCoords,
+                            fromLabel: trip.startPoint,
+                            toLabel: trip.endPoint,
+                            height: 190,
+                          ),
+                        ),
+
+                        const SizedBox(height: 12),
+
                         // Info Card: Дата и время / Мест свободно / Опции
                         _buildInfoCard(trip),
 
@@ -181,6 +209,11 @@ class _PassengerTripDetailsScreenState
                         ),
                         const SizedBox(height: 10),
                         _buildDriverCard(trip),
+
+                        if (_activeBooking != null) ...[
+                          const SizedBox(height: 12),
+                          _buildBookingStatusCard(trip, _activeBooking!),
+                        ],
 
                         const SizedBox(height: 12),
 
@@ -596,36 +629,44 @@ class _PassengerTripDetailsScreenState
                             color: Color(0xFFFFB800),
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            trip.driverRating.toStringAsFixed(1),
-                            style: const TextStyle(
-                              color: Color(0xFF61636B),
-                              fontSize: 15,
-                              fontFamily: 'Gilroy',
-                              fontWeight: FontWeight.w400,
-                              height: 1.33,
-                            ),
-                          ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 6),
+                          Flexible(
                             child: Text(
-                              '•',
-                              style: TextStyle(
-                                color: Color(0xFF95969C),
+                              trip.driverReviewsCount == 0
+                                  ? (trip.driverRatingDisplay ??
+                                      '5 звезд, нет отзывов')
+                                  : trip.driverRating.toStringAsFixed(1),
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF61636B),
                                 fontSize: 14,
+                                fontFamily: 'Gilroy',
+                                fontWeight: FontWeight.w400,
+                                height: 1.33,
                               ),
                             ),
                           ),
-                          Text(
-                            '${trip.driverTripsCount} ${_pluralTrips(trip.driverTripsCount)}',
-                            style: const TextStyle(
-                              color: Color(0xFF61636B),
-                              fontSize: 15,
-                              fontFamily: 'Gilroy',
-                              fontWeight: FontWeight.w400,
-                              height: 1.33,
+                          if (trip.driverTripsCount > 0) ...[
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 6),
+                              child: Text(
+                                '•',
+                                style: TextStyle(
+                                  color: Color(0xFF95969C),
+                                  fontSize: 14,
+                                ),
+                              ),
                             ),
-                          ),
+                            Text(
+                              '${trip.driverTripsCount} ${_pluralTrips(trip.driverTripsCount)}',
+                              style: const TextStyle(
+                                color: Color(0xFF61636B),
+                                fontSize: 15,
+                                fontFamily: 'Gilroy',
+                                fontWeight: FontWeight.w400,
+                                height: 1.33,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ],
@@ -1017,10 +1058,298 @@ class _PassengerTripDetailsScreenState
     );
   }
 
+  Future<void> _handleBookSeat(PassengerTripOffer trip) async {
+    final result = await showPassengerBookSeatSheet(context, trip: trip);
+    if (result == null || !mounted) return;
+
+    if (trip.id == null) {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const PassengerBookingSuccessScreen()),
+      );
+      return;
+    }
+
+    setState(() => _isActionLoading = true);
+    try {
+      final created = await ref.read(bookingsRepositoryProvider).createBooking(
+            tripId: trip.id!,
+            seatsCount: result.passengersCount,
+            comment: '${result.pickupPoint} → ${result.dropoffPoint}',
+          );
+      if (!mounted) return;
+      setState(() => _activeBooking = created);
+      ref.invalidate(myBookingsProvider);
+      ref.invalidate(tripsSearchProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Бронь создана! Нажмите «Оплатить» для мгновенной оплаты'),
+          backgroundColor: Color(0xFF1EB74D),
+          duration: Duration(seconds: 3),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isActionLoading = false);
+    }
+  }
+
+  Future<void> _handleSendParcel(PassengerTripOffer trip) async {
+    final result = await showPassengerSendParcelSheet(context, trip: trip);
+    if (result == null || !mounted) return;
+
+    if (trip.id == null) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const PassengerBookingSuccessScreen(
+            title: 'Посылка оформлена',
+            subtitle:
+                'Вы успешно оформили отправку посылки. Детали маршрута и данные водителя доступны в разделе «Мои заказы».',
+            primaryButtonLabel: 'Мои заказы',
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isActionLoading = true);
+    try {
+      final created = await ref.read(bookingsRepositoryProvider).createBooking(
+            tripId: trip.id!,
+            seatsCount: 1,
+            isParcelOnly: true,
+            parcelSize: result.size.code,
+            comment: result.comment,
+          );
+      if (!mounted) return;
+      setState(() => _activeBooking = created);
+      ref.invalidate(myBookingsProvider);
+      ref.invalidate(tripsSearchProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Заявка на посылку создана! Можно оплатить в 1 клик'),
+          backgroundColor: Color(0xFF1EB74D),
+          duration: Duration(seconds: 3),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isActionLoading = false);
+    }
+  }
+
+  Future<void> _handlePayBooking(BookingItem booking) async {
+    if (_isActionLoading) return;
+    setState(() => _isActionLoading = true);
+    try {
+      final paid = await ref.read(bookingsRepositoryProvider).payBooking(booking.id);
+      if (!mounted) return;
+      setState(() => _activeBooking = paid);
+      ref.invalidate(myBookingsProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Оплата прошла успешно — статус: Оплачено'),
+          backgroundColor: Color(0xFF1EB74D),
+          duration: Duration(seconds: 3),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isActionLoading = false);
+    }
+  }
+
+  Future<void> _handleCancelLiveBooking(BookingItem booking) async {
+    if (_isActionLoading) return;
+    setState(() => _isActionLoading = true);
+    try {
+      final cancelled =
+          await ref.read(bookingsRepositoryProvider).cancelBooking(booking.id);
+      if (!mounted) return;
+      setState(() => _activeBooking = cancelled);
+      ref.invalidate(myBookingsProvider);
+      ref.invalidate(tripsSearchProvider);
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => PassengerBookingSuccessScreen.bookingCancelled(),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isActionLoading = false);
+    }
+  }
+
+  Widget _buildBookingStatusCard(PassengerTripOffer trip, BookingItem booking) {
+    final isPaid = booking.isPaid;
+    final statusColor = booking.status == 'confirmed'
+        ? const Color(0xFF1EB74D)
+        : (booking.status == 'rejected' || booking.status == 'cancelled')
+            ? const Color(0xFFEB4244)
+            : const Color(0xFFF59E0B);
+    final payColor = isPaid ? const Color(0xFF1EB74D) : const Color(0xFFF59E0B);
+    final amount = booking.totalPriceRub > 0
+        ? booking.totalPriceRub
+        : (trip.totalPrice.toInt() * booking.seatsCount);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isPaid ? const Color(0xFF1EB74D) : const Color(0xFFE4E5E6),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Статус бронирования',
+                style: TextStyle(
+                  color: Color(0xFF0C0C0C),
+                  fontSize: 15,
+                  fontFamily: 'Gilroy',
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  booking.statusLabel,
+                  style: TextStyle(
+                    color: statusColor,
+                    fontSize: 12,
+                    fontFamily: 'Gilroy',
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Оплата поездки',
+                style: TextStyle(
+                  color: Color(0xFF61636B),
+                  fontSize: 14,
+                  fontFamily: 'Gilroy',
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: payColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isPaid) ...[
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        size: 14,
+                        color: Color(0xFF1EB74D),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(
+                      booking.paymentStatusLabel,
+                      style: TextStyle(
+                        color: payColor,
+                        fontSize: 12,
+                        fontFamily: 'Gilroy',
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (booking.canPay) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: ElevatedButton(
+                onPressed: _isActionLoading ? null : () => _handlePayBooking(booking),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1EB74D),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: _isActionLoading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(
+                        'Оплатить $amount ₽',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildBottomActionBar(BuildContext context, PassengerTripOffer trip) {
     final bottomInset = MediaQuery.of(context).padding.bottom;
+    final liveBooking = _activeBooking;
 
-    if (widget.isBooked) {
+    if (liveBooking != null || widget.isBooked) {
       return Container(
         width: double.infinity,
         padding: EdgeInsets.fromLTRB(16, 16, 16, 12 + bottomInset),
@@ -1038,95 +1367,108 @@ class _PassengerTripDetailsScreenState
         ),
         child: Row(
           children: [
-            Expanded(
-              child: SizedBox(
-                height: 44,
-                child: OutlinedButton(
-                  onPressed: widget.onCancelBookingTap ??
-                      () async {
-                        final refundTotal =
-                            trip.totalPrice.toInt() + widget.commissionAmount;
-                        final firstConfirm =
-                            await showPassengerCancelWithLimitDialog(
-                          context,
-                          cancellationsIn30Days: widget.cancellationsIn30Days,
-                          refundAmount:
-                              widget.useRedCancelOutline ? refundTotal : null,
-                        );
-                        if (firstConfirm != true || !context.mounted) return;
+            if (liveBooking == null || !liveBooking.isCancelled)
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: OutlinedButton(
+                    onPressed: _isActionLoading
+                        ? null
+                        : (widget.onCancelBookingTap ??
+                            () async {
+                              if (liveBooking != null) {
+                                await _handleCancelLiveBooking(liveBooking);
+                                return;
+                              }
+                              final refundTotal =
+                                  trip.totalPrice.toInt() + widget.commissionAmount;
+                              final firstConfirm =
+                                  await showPassengerCancelWithLimitDialog(
+                                context,
+                                cancellationsIn30Days:
+                                    widget.cancellationsIn30Days,
+                                refundAmount:
+                                    widget.useRedCancelOutline ? refundTotal : null,
+                              );
+                              if (firstConfirm != true || !context.mounted) return;
 
-                        if (widget.cancellationsIn30Days >= 1) {
-                          final secondConfirm =
-                              await showPassengerSecondCancelBanWarningDialog(
-                            context,
-                          );
-                          if (secondConfirm != true || !context.mounted) return;
-                          Navigator.of(context).pushReplacement(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  const PassengerAccountBlockedScreen(),
-                            ),
-                          );
-                          return;
-                        }
+                              if (widget.cancellationsIn30Days >= 1) {
+                                final secondConfirm =
+                                    await showPassengerSecondCancelBanWarningDialog(
+                                  context,
+                                );
+                                if (secondConfirm != true || !context.mounted) return;
+                                Navigator.of(context).pushReplacement(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const PassengerAccountBlockedScreen(),
+                                  ),
+                                );
+                                return;
+                              }
 
-                        Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                PassengerBookingSuccessScreen.bookingCancelled(
-                              refundAmount: widget.useRedCancelOutline
-                                  ? refundTotal
-                                  : null,
-                            ),
-                          ),
-                        );
-                      },
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: widget.useRedCancelOutline
-                        ? const Color(0xFFEB4244)
-                        : const Color(0xFF1EB74D),
-                    side: BorderSide(
-                      color: widget.useRedCancelOutline
+                              Navigator.of(context).pushReplacement(
+                                MaterialPageRoute(
+                                  builder: (_) => PassengerBookingSuccessScreen
+                                      .bookingCancelled(
+                                    refundAmount: widget.useRedCancelOutline
+                                        ? refundTotal
+                                        : null,
+                                  ),
+                                ),
+                              );
+                            }),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: widget.useRedCancelOutline
                           ? const Color(0xFFEB4244)
                           : const Color(0xFF1EB74D),
-                      width: 1,
+                      side: BorderSide(
+                        color: widget.useRedCancelOutline
+                            ? const Color(0xFFEB4244)
+                            : const Color(0xFF1EB74D),
+                        width: 1,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Text(
-                    'Отменить бронь',
-                    style: TextStyle(
-                      color: widget.useRedCancelOutline
-                          ? const Color(0xFFEB4244)
-                          : const Color(0xFF1EB74D),
-                      fontSize: 13,
-                      fontFamily: 'Gilroy',
-                      fontWeight: FontWeight.w600,
-                      height: 1.38,
+                    child: Text(
+                      'Отменить бронь',
+                      style: TextStyle(
+                        color: widget.useRedCancelOutline
+                            ? const Color(0xFFEB4244)
+                            : const Color(0xFF1EB74D),
+                        fontSize: 13,
+                        fontFamily: 'Gilroy',
+                        fontWeight: FontWeight.w600,
+                        height: 1.38,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
             if (!widget.isCompleted) ...[
-              const SizedBox(width: 9),
+              if (liveBooking == null || !liveBooking.isCancelled)
+                const SizedBox(width: 9),
               Expanded(
                 child: SizedBox(
                   height: 44,
                   child: ElevatedButton(
-                    onPressed: widget.onMessageDriverTap ??
-                        () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Открытие чата с водителем'),
-                              backgroundColor: Color(0xFF1EB74D),
-                              duration: Duration(seconds: 2),
-                            ),
-                          );
-                        },
+                    onPressed: _isActionLoading
+                        ? null
+                        : (liveBooking != null && liveBooking.canPay
+                            ? () => _handlePayBooking(liveBooking)
+                            : (widget.onMessageDriverTap ??
+                                () {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Открытие чата с водителем'),
+                                      backgroundColor: Color(0xFF1EB74D),
+                                      duration: Duration(seconds: 2),
+                                    ),
+                                  );
+                                })),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF1EB74D),
                       foregroundColor: Colors.white,
@@ -1135,9 +1477,11 @@ class _PassengerTripDetailsScreenState
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text(
-                      'Написать водителю',
-                      style: TextStyle(
+                    child: Text(
+                      liveBooking != null && liveBooking.canPay
+                          ? 'Оплатить'
+                          : 'Написать водителю',
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 13,
                         fontFamily: 'Gilroy',
@@ -1179,21 +1523,9 @@ class _PassengerTripDetailsScreenState
             height: 44,
             child: hasSeats
                 ? ElevatedButton(
-                    onPressed: widget.onBookSeatTap ??
-                        () async {
-                          final result = await showPassengerBookSeatSheet(
-                            context,
-                            trip: trip,
-                          );
-                          if (result != null && context.mounted) {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    const PassengerBookingSuccessScreen(),
-                              ),
-                            );
-                          }
-                        },
+                    onPressed: _isActionLoading
+                        ? null
+                        : (widget.onBookSeatTap ?? () => _handleBookSeat(trip)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF1EB74D),
                       foregroundColor: Colors.white,
@@ -1202,16 +1534,25 @@ class _PassengerTripDetailsScreenState
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text(
-                      'Забронировать место',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontFamily: 'Gilroy',
-                        fontWeight: FontWeight.w600,
-                        height: 1.38,
-                      ),
-                    ),
+                    child: _isActionLoading
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Забронировать место',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontFamily: 'Gilroy',
+                              fontWeight: FontWeight.w600,
+                              height: 1.38,
+                            ),
+                          ),
                   )
                 : OutlinedButton(
                     onPressed: null,
@@ -1243,26 +1584,9 @@ class _PassengerTripDetailsScreenState
               width: double.infinity,
               height: 44,
               child: OutlinedButton(
-                onPressed: widget.onSendParcelTap ??
-                    () async {
-                      final result = await showPassengerSendParcelSheet(
-                        context,
-                        trip: trip,
-                      );
-                      if (result != null && context.mounted) {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                const PassengerBookingSuccessScreen(
-                              title: 'Посылка оформлена',
-                              subtitle:
-                                  'Вы успешно оформили отправку посылки. Детали маршрута и данные водителя доступны в разделе «Мои заказы».',
-                              primaryButtonLabel: 'Мои заказы',
-                            ),
-                          ),
-                        );
-                      }
-                    },
+                onPressed: _isActionLoading
+                    ? null
+                    : (widget.onSendParcelTap ?? () => _handleSendParcel(trip)),
                 style: OutlinedButton.styleFrom(
                   backgroundColor: Colors.white,
                   foregroundColor: const Color(0xFF1EB74D),

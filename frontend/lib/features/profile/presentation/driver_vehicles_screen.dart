@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/app_providers.dart';
 import 'driver_add_vehicle_screen.dart';
 import 'driver_vehicle_details_screen.dart';
 
 /// Screen: "Транспортные средства" (Driver Vehicles List & Empty State)
-class DriverVehiclesScreen extends StatefulWidget {
+class DriverVehiclesScreen extends ConsumerStatefulWidget {
   final List<DriverVehicleItem> initialVehicles;
 
   const DriverVehiclesScreen({
@@ -13,16 +15,30 @@ class DriverVehiclesScreen extends StatefulWidget {
   });
 
   @override
-  State<DriverVehiclesScreen> createState() => _DriverVehiclesScreenState();
+  ConsumerState<DriverVehiclesScreen> createState() =>
+      _DriverVehiclesScreenState();
 }
 
-class _DriverVehiclesScreenState extends State<DriverVehiclesScreen> {
+class _DriverVehiclesScreenState extends ConsumerState<DriverVehiclesScreen> {
   late List<DriverVehicleItem> _vehicles;
 
   @override
   void initState() {
     super.initState();
     _vehicles = List<DriverVehicleItem>.from(widget.initialVehicles);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final user = ref.read(authControllerProvider).user;
+      if (_vehicles.isEmpty && user != null && user.hasVehicle) {
+        setState(() {
+          _vehicles.add(
+            DriverVehicleItem(
+              modelName: user.carModel!,
+              plateNumber: user.carPlate ?? '—',
+            ),
+          );
+        });
+      }
+    });
   }
 
   Future<void> _onAddVehicle() async {
@@ -33,6 +49,12 @@ class _DriverVehiclesScreenState extends State<DriverVehiclesScreen> {
     );
     if (added != null && mounted) {
       setState(() => _vehicles.add(added));
+      try {
+        await ref.read(authControllerProvider.notifier).updateProfile(
+              carModel: added.modelName,
+              carPlate: added.plateNumber,
+            );
+      } catch (_) {}
     }
   }
 

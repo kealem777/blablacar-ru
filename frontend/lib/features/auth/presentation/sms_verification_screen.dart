@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:blablacar_ru/core/providers/app_providers.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:blablacar_ru/features/auth/presentation/profile_setup_screen.dart';
 import 'package:blablacar_ru/features/home/presentation/home_screen.dart';
 
-class SmsVerificationScreen extends StatefulWidget {
+class SmsVerificationScreen extends ConsumerStatefulWidget {
   final String phoneNumber;
   final String selectedCity;
   final UserTripRole role;
@@ -20,12 +22,11 @@ class SmsVerificationScreen extends StatefulWidget {
   });
 
   @override
-  State<SmsVerificationScreen> createState() => _SmsVerificationScreenState();
+  ConsumerState<SmsVerificationScreen> createState() =>
+      _SmsVerificationScreenState();
 }
 
-class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
-  static const String _hardcodedTestCode = '111111';
-
+class _SmsVerificationScreenState extends ConsumerState<SmsVerificationScreen> {
   final List<TextEditingController> _controllers =
       List.generate(6, (_) => TextEditingController());
   final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
@@ -33,6 +34,8 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
   int _secondsLeft = 59;
   Timer? _timer;
   bool _hasError = false;
+  bool _isVerifying = false;
+  String? _errorTitle;
 
   void _onFocusChange() {
     if (mounted) setState(() {});
@@ -85,44 +88,78 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
 
   bool get _isCodeComplete => _currentCode.length == 6;
 
-  void _onVerify() {
-    if (!_isCodeComplete) return;
-
-    if (_currentCode != _hardcodedTestCode) {
-      setState(() {
-        _hasError = true;
-      });
-      return;
-    }
+  Future<void> _onVerify() async {
+    if (!_isCodeComplete || _isVerifying) return;
 
     setState(() {
+      _isVerifying = true;
       _hasError = false;
+      _errorTitle = null;
     });
 
-    if (widget.isLoginFlow) {
-      // Existing user login: goes straight to Home
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(
-          builder: (context) => HomeScreen(
-            userName: 'Пользователь',
-            phoneNumber: widget.phoneNumber,
-            selectedCity: widget.selectedCity,
-            role: widget.role,
+    try {
+      final result = await ref.read(authControllerProvider.notifier).verifyCode(
+            phone: widget.phoneNumber,
+            code: _currentCode,
+          );
+      if (!mounted) return;
+
+      final hasProfileName = result.user.fullName != null &&
+          result.user.fullName!.trim().isNotEmpty;
+      final effectiveRole = result.user.isDriver
+          ? UserTripRole.driver
+          : (widget.isLoginFlow ? UserTripRole.passenger : widget.role);
+
+      if (!result.isNewUser && hasProfileName) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (context) => HomeScreen(
+              userName: result.user.displayName,
+              phoneNumber: result.user.phone,
+              selectedCity: widget.selectedCity,
+              role: effectiveRole,
+            ),
           ),
-        ),
-        (route) => false,
-      );
-    } else {
-      // Registration: goes to Profile Setup
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => ProfileSetupScreen(
-            phoneNumber: widget.phoneNumber,
-            selectedCity: widget.selectedCity,
-            role: widget.role,
+          (route) => false,
+        );
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ProfileSetupScreen(
+              phoneNumber: result.user.phone,
+              selectedCity: widget.selectedCity,
+              role: effectiveRole,
+            ),
           ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _hasError = true;
+        _errorTitle = e.toString();
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isVerifying = false);
+      }
+    }
+  }
+
+  Future<void> _resendCode() async {
+    try {
+      await ref.read(authControllerProvider.notifier).sendCode(
+            widget.phoneNumber,
+          );
+      if (mounted) _startTimer();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFEB4244),
         ),
       );
     }
@@ -134,6 +171,7 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
     }
     setState(() {
       _hasError = false;
+      _errorTitle = null;
     });
     _onVerify();
   }
@@ -355,7 +393,7 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
                           InkWell(
                             onTap: () {
                               if (_secondsLeft == 0) {
-                                _startTimer();
+                                _resendCode();
                               } else {
                                 _quickFillTestCode();
                               }
@@ -449,13 +487,16 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              const Text(
-                                'Неверный код подтверждения',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  height: 1.38,
+                              Flexible(
+                                child: Text(
+                                  _errorTitle ?? 'Неверный код подтверждения',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    height: 1.38,
+                                  ),
                                 ),
                               ),
                             ],
@@ -513,15 +554,26 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: (_isCodeComplete && !_hasError) ? _onVerify : null,
-                    child: Text(
-                      widget.isLoginFlow ? 'Вход' : 'Далее',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        height: 1.33,
-                      ),
-                    ),
+                    onPressed: (_isCodeComplete && !_hasError && !_isVerifying)
+                        ? _onVerify
+                        : null,
+                    child: _isVerifying
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            widget.isLoginFlow ? 'Вход' : 'Далее',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              height: 1.33,
+                            ),
+                          ),
                   ),
                 ),
               ),

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:blablacar_ru/core/providers/app_providers.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:blablacar_ru/features/auth/presentation/sms_verification_screen.dart';
 
-class PhoneAuthScreen extends StatefulWidget {
+class PhoneAuthScreen extends ConsumerStatefulWidget {
   final String selectedCity;
   final UserTripRole role;
 
@@ -14,13 +16,14 @@ class PhoneAuthScreen extends StatefulWidget {
   });
 
   @override
-  State<PhoneAuthScreen> createState() => _PhoneAuthScreenState();
+  ConsumerState<PhoneAuthScreen> createState() => _PhoneAuthScreenState();
 }
 
-class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
+class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
   final TextEditingController _phoneController =
       TextEditingController(text: '(999) 123-45-67');
   bool _agreedToTerms = true;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -33,21 +36,37 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
 
   bool get _isPhoneValid => _cleanPhone.length >= 10;
 
-  void _onSendCode() {
-    if (!_isPhoneValid || !_agreedToTerms) return;
+  Future<void> _onSendCode() async {
+    if (!_isPhoneValid || !_agreedToTerms || _isSubmitting) return;
 
-    final formattedNumber = '+7 ${_phoneController.text.trim()}';
+    final raw = _phoneController.text.trim();
+    final formattedNumber = raw.startsWith('+') ? raw : '+7 $raw';
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => SmsVerificationScreen(
-          phoneNumber: formattedNumber,
-          selectedCity: widget.selectedCity,
-          role: widget.role,
+    setState(() => _isSubmitting = true);
+    try {
+      await ref.read(authControllerProvider.notifier).sendCode(formattedNumber);
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => SmsVerificationScreen(
+            phoneNumber: formattedNumber,
+            selectedCity: widget.selectedCity,
+            role: widget.role,
+          ),
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
@@ -298,16 +317,25 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: (_isPhoneValid && _agreedToTerms)
+                    onPressed: (_isPhoneValid && _agreedToTerms && !_isSubmitting)
                         ? _onSendCode
                         : null,
-                    child: const Text(
-                      'Получить код',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Получить код',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                   ),
                 ),
               ),

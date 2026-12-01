@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:blablacar_ru/core/providers/app_providers.dart';
 import 'package:blablacar_ru/features/chat/presentation/chats_list_screen.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
+import 'package:blablacar_ru/features/onboarding/presentation/welcome_screen.dart';
 import 'package:blablacar_ru/features/orders/presentation/passenger_my_orders_screen.dart';
 import 'package:blablacar_ru/features/profile/presentation/driver_profile_screen.dart';
 import 'package:blablacar_ru/features/profile/presentation/passenger_profile_screen.dart';
+import 'package:blablacar_ru/features/profile/presentation/profile_personal_data_screen.dart';
 import 'package:blablacar_ru/features/profile/presentation/profile_role_selection_screen.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_create_trip_step1_screen.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_my_orders_screen.dart';
 import 'package:blablacar_ru/features/trips/presentation/passenger_trips_screen.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   final String userName;
   final String phoneNumber;
   final String selectedCity;
@@ -25,78 +29,12 @@ class HomeScreen extends StatefulWidget {
   });
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _currentIndex = 0;
   late UserTripRole _currentRole;
-
-  static const List<PassengerTripOffer> _demoCarTrips = [
-    PassengerTripOffer(
-      driverName: 'Виктор О.',
-      driverRating: 5.0,
-      driverTripsCount: 127,
-      distanceKm: 3.2,
-      startPoint: 'Улица Солнечная, дом 1',
-      endPoint: 'Улица Лунная, дом 2',
-      stops: ['Улица Ленина, дом 5', 'Улица Пушкина, дом 10'],
-      departureLabel: '15 мая, 08:00',
-      arrivalLabel: 'Прибытие ~18:00',
-      totalPrice: 1200,
-      availableSeats: 1,
-      totalSeats: 3,
-      badgeLabel: 'Топ',
-      badgeIcon: Icons.star_rounded,
-      allowsLuggage: true,
-      allowsPets: true,
-      hasChildSeat: true,
-      parcelSizes: ['S', 'M'],
-      isRegistrationOpen: true,
-      showRegistrationTag: true,
-    ),
-    PassengerTripOffer(
-      driverName: 'Алексей М.',
-      driverRating: 4.8,
-      driverTripsCount: 64,
-      distanceKm: 5.1,
-      startPoint: 'Улица Солнечная, дом 5',
-      endPoint: 'Проспект Мечты, дом 12',
-      departureLabel: '15 мая, 09:00',
-      arrivalLabel: 'Прибытие ~18:00',
-      totalPrice: 1800,
-      availableSeats: 2,
-      totalSeats: 4,
-      allowsPets: true,
-      hasChildSeat: true,
-      parcelSizes: ['S', 'M', 'L'],
-      vehicleName: 'Lada Largus',
-      vehiclePlate: 'А123ВС-77',
-    ),
-  ];
-
-  static const List<PassengerTripOffer> _demoBusTrips = [
-    PassengerTripOffer(
-      driverName: 'Виктор О.',
-      driverRating: 4.5,
-      driverTripsCount: 127,
-      distanceKm: 2.4,
-      startPoint: 'Улица Солнечная, дом 1',
-      endPoint: 'Улица Лунная, дом 2',
-      stops: ['Улица Ленина, дом 5', 'Улица Пушкина, дом 10'],
-      departureLabel: '15 мая, 08:00',
-      arrivalLabel: 'Прибытие ~14:30',
-      totalPrice: 1200,
-      availableSeats: 10,
-      totalSeats: 24,
-      isBus: true,
-      allowsLuggage: true,
-      allowsPets: true,
-      parcelSizes: ['S', 'M'],
-      vehicleName: 'Solaris StarLiner',
-      vehiclePlate: '7841HX-7',
-    ),
-  ];
 
   @override
   void initState() {
@@ -115,21 +53,75 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (chosen != null && mounted) {
+      final newRole = chosen == AppUserRole.driver
+          ? UserTripRole.driver
+          : UserTripRole.passenger;
       setState(() {
-        _currentRole = chosen == AppUserRole.driver
-            ? UserTripRole.driver
-            : UserTripRole.passenger;
+        _currentRole = newRole;
       });
+      try {
+        await ref.read(authControllerProvider.notifier).updateProfile(
+              role: newRole == UserTripRole.driver ? 'driver' : 'passenger',
+            );
+      } catch (_) {}
     }
   }
 
-  void _onCenterPlusTap() {
+  Future<void> _openPersonalData(String currentName, String currentPhone, String? avatarUrl) async {
+    final result = await Navigator.of(context).push<Map<String, String>>(
+      MaterialPageRoute(
+        builder: (_) => ProfilePersonalDataScreen(
+          initialName: currentName,
+          initialPhone: currentPhone,
+          avatarUrl: avatarUrl,
+        ),
+      ),
+    );
+    if (result != null && result['name'] != null && mounted) {
+      try {
+        await ref.read(authControllerProvider.notifier).updateProfile(
+              fullName: result['name'],
+            );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Профиль обновлён'),
+              backgroundColor: Color(0xFF1EB74D),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(e.toString()),
+              backgroundColor: const Color(0xFFEB4244),
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _handleLogout() async {
+    await ref.read(authControllerProvider.notifier).logout();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+      (route) => false,
+    );
+  }
+
+  Future<void> _onCenterPlusTap() async {
     if (_currentRole == UserTripRole.driver) {
-      Navigator.of(context).push(
+      await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => const DriverCreateTripStep1Screen(),
         ),
       );
+      ref.invalidate(myDriverTripsProvider);
+      ref.invalidate(tripsSearchProvider);
     } else {
       setState(() => _currentIndex = 0);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -146,6 +138,13 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final isDriver = _currentRole == UserTripRole.driver;
     final bottomInset = MediaQuery.of(context).padding.bottom;
+    final authUser = ref.watch(authControllerProvider).user;
+
+    final effectiveName = authUser?.displayName ?? widget.userName;
+    final effectivePhone = authUser?.phone ?? widget.phoneNumber;
+    final effectiveRating = authUser?.ratingAvg ?? 5.0;
+    final effectiveReviewsCount = authUser?.reviewsCount ?? 0;
+    final effectiveTripsCount = authUser?.completedTripsCount ?? 0;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
@@ -163,8 +162,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     bottom: false,
                     child: PassengerTripsScreen(
                       showBottomNav: false,
-                      initialCarTrips: _demoCarTrips,
-                      initialBusTrips: _demoBusTrips,
                     ),
                   ),
 
@@ -183,21 +180,33 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? SafeArea(
                     bottom: false,
                     child: DriverProfileScreen(
-                      userName: widget.userName,
+                      userName: effectiveName,
+                      rating: effectiveRating.toStringAsFixed(1).replaceAll('.', ','),
+                      reviewsCount: effectiveReviewsCount,
+                      tripsCount: effectiveTripsCount,
                       isDriverMode: true,
                       onSwitchRole: _openRoleSwitcher,
-                      onLogout: () {
-                        Navigator.of(context)
-                            .popUntil((route) => route.isFirst);
-                      },
+                      onPersonalDataTap: () => _openPersonalData(
+                        effectiveName,
+                        effectivePhone,
+                        authUser?.avatarUrl,
+                      ),
+                      onLogout: _handleLogout,
                     ),
                   )
                 : PassengerProfileScreen(
-                    userName: widget.userName,
+                    userName: effectiveName,
+                    rating: effectiveRating,
+                    reviewsCount: effectiveReviewsCount,
+                    tripsCount: effectiveTripsCount,
+                    avatarUrl: authUser?.avatarUrl,
                     onSwitchToDriverTap: _openRoleSwitcher,
-                    onLogoutTap: () {
-                      Navigator.of(context).popUntil((route) => route.isFirst);
-                    },
+                    onPersonalDataTap: () => _openPersonalData(
+                      effectiveName,
+                      effectivePhone,
+                      authUser?.avatarUrl,
+                    ),
+                    onLogoutTap: _handleLogout,
                   ),
           ],
         ),
@@ -224,7 +233,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   icon: Icons.inventory_2_rounded,
                   label: 'Мои заказы',
                 ),
-                // Center green "+" button matching Figma Tab Bar
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: GestureDetector(

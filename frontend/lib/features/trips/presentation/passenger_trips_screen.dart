@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/models/trip_model.dart';
+import '../../../core/providers/app_providers.dart';
 import 'passenger_trip_details_screen.dart';
 
 /// Screen: "Поездки" (Passenger Trip Search — Автомобили / Автобусы)
-class PassengerTripsScreen extends StatefulWidget {
+class PassengerTripsScreen extends ConsumerStatefulWidget {
   final bool showBottomNav;
   final List<PassengerTripOffer> initialCarTrips;
   final List<PassengerTripOffer> initialBusTrips;
@@ -17,18 +20,35 @@ class PassengerTripsScreen extends StatefulWidget {
   });
 
   @override
-  State<PassengerTripsScreen> createState() => _PassengerTripsScreenState();
+  ConsumerState<PassengerTripsScreen> createState() =>
+      _PassengerTripsScreenState();
 }
 
-class _PassengerTripsScreenState extends State<PassengerTripsScreen> {
+class _PassengerTripsScreenState extends ConsumerState<PassengerTripsScreen> {
   int _selectedSegment = 0; // 0 = Автомобили, 1 = Автобусы
   String _filterFrom = '';
   String _filterTo = '';
+  String? _filterDate;
+  int? _filterSeats;
 
   bool get _hasActiveFilter =>
-      _filterFrom.trim().isNotEmpty || _filterTo.trim().isNotEmpty;
+      _filterFrom.trim().isNotEmpty ||
+      _filterTo.trim().isNotEmpty ||
+      _filterDate != null ||
+      _filterSeats != null;
 
-  List<PassengerTripOffer> get _activeTrips {
+  bool get _useStaticInitialLists =>
+      widget.initialCarTrips.isNotEmpty || widget.initialBusTrips.isNotEmpty;
+
+  TripsFilter get _currentFilter => TripsFilter(
+        from: _filterFrom.trim().isEmpty ? null : _filterFrom.trim(),
+        to: _filterTo.trim().isEmpty ? null : _filterTo.trim(),
+        date: _filterDate,
+        seats: _filterSeats,
+        vehicleType: _selectedSegment == 0 ? 'car' : 'bus',
+      );
+
+  List<PassengerTripOffer> _filterStaticTrips() {
     final base =
         _selectedSegment == 0 ? widget.initialCarTrips : widget.initialBusTrips;
     if (!_hasActiveFilter) return base;
@@ -43,12 +63,15 @@ class _PassengerTripsScreenState extends State<PassengerTripsScreen> {
       final matchesTo = toQ.isEmpty ||
           trip.endPoint.toLowerCase().contains(toQ) ||
           trip.stops.any((s) => s.toLowerCase().contains(toQ));
-      return matchesFrom && matchesTo;
+      final matchesSeats =
+          _filterSeats == null || trip.availableSeats >= _filterSeats!;
+      return matchesFrom && matchesTo && matchesSeats;
     }).toList();
   }
 
   Future<void> _openFilterSheet() async {
-    final result = await showModalBottomSheet<({String from, String to})>(
+    final result = await showModalBottomSheet<
+        ({String from, String to, String? date, int? seats})>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -56,19 +79,24 @@ class _PassengerTripsScreenState extends State<PassengerTripsScreen> {
       builder: (_) => _PassengerFilterBottomSheet(
         initialFrom: _filterFrom,
         initialTo: _filterTo,
+        initialDate: _filterDate,
+        initialSeats: _filterSeats,
       ),
     );
     if (result != null && mounted) {
       setState(() {
         _filterFrom = result.from;
         _filterTo = result.to;
+        _filterDate = result.date;
+        _filterSeats = result.seats;
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final trips = _activeTrips;
+    final asyncTrips =
+        _useStaticInitialLists ? null : ref.watch(tripsSearchProvider(_currentFilter));
 
     return Container(
       color: const Color(0xFFF1F2F3),
@@ -178,7 +206,79 @@ class _PassengerTripsScreenState extends State<PassengerTripsScreen> {
 
           // Body
           Expanded(
-            child: trips.isEmpty ? _buildEmptyState() : _buildTripsList(trips),
+            child: _useStaticInitialLists
+                ? (_filterStaticTrips().isEmpty
+                    ? _buildEmptyState()
+                    : _buildTripsList(_filterStaticTrips()))
+                : asyncTrips!.when(
+                    loading: () => const Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xFF1EB74D),
+                      ),
+                    ),
+                    error: (err, _) => Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.wifi_off_rounded,
+                              size: 48,
+                              color: Color(0xFF95969C),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              err.toString(),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Color(0xFF61636B),
+                                fontSize: 14,
+                                fontFamily: 'Gilroy',
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            ElevatedButton(
+                              onPressed: () => ref.invalidate(
+                                tripsSearchProvider(_currentFilter),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF1EB74D),
+                                foregroundColor: Colors.white,
+                              ),
+                              child: const Text('Повторить'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    data: (items) {
+                      final mapped = items
+                          .map(PassengerTripOffer.fromTripItem)
+                          .toList();
+                      return RefreshIndicator(
+                        color: const Color(0xFF1EB74D),
+                        onRefresh: () async {
+                          ref.invalidate(tripsSearchProvider(_currentFilter));
+                          await ref.read(
+                            tripsSearchProvider(_currentFilter).future,
+                          );
+                        },
+                        child: mapped.isEmpty
+                            ? ListView(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                children: [
+                                  SizedBox(
+                                    height: MediaQuery.of(context).size.height *
+                                        0.55,
+                                    child: _buildEmptyState(),
+                                  ),
+                                ],
+                              )
+                            : _buildTripsList(mapped),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
@@ -371,14 +471,20 @@ class _PassengerTripCard extends StatelessWidget {
                               color: Color(0xFFFFB800),
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              trip.driverRating.toStringAsFixed(1),
-                              style: const TextStyle(
-                                color: Color(0xFF61636B),
-                                fontSize: 15,
-                                fontFamily: 'Gilroy',
-                                fontWeight: FontWeight.w400,
-                                height: 1.33,
+                            Flexible(
+                              child: Text(
+                                trip.driverReviewsCount == 0
+                                    ? (trip.driverRatingDisplay ??
+                                        '5 звезд, нет отзывов')
+                                    : trip.driverRating.toStringAsFixed(1),
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xFF61636B),
+                                  fontSize: 14,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w400,
+                                  height: 1.33,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -727,8 +833,12 @@ class TripSegmentPrice {
 }
 
 class PassengerTripOffer {
+  final String? id;
+  final String? driverId;
   final String driverName;
   final double driverRating;
+  final int driverReviewsCount;
+  final String? driverRatingDisplay;
   final int driverTripsCount;
   final double distanceKm;
   final String startPoint;
@@ -756,10 +866,16 @@ class PassengerTripOffer {
   final List<String> parcelSizes;
   final String vehicleName;
   final String vehiclePlate;
+  final GeoCoords? fromCoords;
+  final GeoCoords? toCoords;
 
   const PassengerTripOffer({
+    this.id,
+    this.driverId,
     required this.driverName,
     required this.driverRating,
+    this.driverReviewsCount = 0,
+    this.driverRatingDisplay,
     this.driverTripsCount = 127,
     this.distanceKm = 3.2,
     required this.startPoint,
@@ -787,7 +903,42 @@ class PassengerTripOffer {
     this.parcelSizes = const ['S', 'M'],
     this.vehicleName = 'Toyota Camry',
     this.vehiclePlate = '7777 АА-7',
+    this.fromCoords,
+    this.toCoords,
   });
+
+  factory PassengerTripOffer.fromTripItem(TripItem item) {
+    final driver = item.driver;
+    return PassengerTripOffer(
+      id: item.id,
+      driverId: item.driverId,
+      driverName: driver?.fullName ?? 'Водитель',
+      driverRating: driver?.ratingAvg ?? 5.0,
+      driverReviewsCount: driver?.reviewsCount ?? 0,
+      driverRatingDisplay: driver?.ratingDisplay ?? '5 звезд, нет отзывов',
+      driverTripsCount: 0,
+      startPoint: item.fromSettlement,
+      endPoint: item.toSettlement,
+      stops: item.intermediateStops,
+      departureLabel: '${item.dateLabel}, ${item.departureTimeLabel}',
+      arrivalLabel: 'Прибытие ~${item.arrivalTimeLabel}',
+      totalPrice: item.priceRub.toDouble(),
+      minBoardingPrice:
+          item.boardingMinPriceRub > 0 ? item.boardingMinPriceRub : null,
+      availableSeats: item.seatsAvailable,
+      totalSeats: item.seatsTotal,
+      isBus: item.isBus,
+      allowsLuggage: item.allowsLuggage,
+      allowsPets: item.allowsPets,
+      hasChildSeat: item.hasChildSeat,
+      parcelSizes: item.allowsParcel ? item.parcelSizes : const [],
+      vehicleName: driver?.carModel ??
+          (item.isBus ? 'Микроавтобус' : 'Легковой автомобиль'),
+      vehiclePlate: driver?.carPlate ?? '—',
+      fromCoords: item.fromCoords,
+      toCoords: item.toCoords,
+    );
+  }
 
   static const List<PassengerTripOffer> sampleCarTrips = [
     PassengerTripOffer(
@@ -933,14 +1084,18 @@ class _EmptyTripsClipboardPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// BottomSheet: "Фильтры" (Маршрут: Откуда / Куда + Очистить + Применить)
+/// BottomSheet: "Фильтры" (Маршрут: Откуда / Куда + Дата + Места + Очистить + Применить)
 class _PassengerFilterBottomSheet extends StatefulWidget {
   final String initialFrom;
   final String initialTo;
+  final String? initialDate;
+  final int? initialSeats;
 
   const _PassengerFilterBottomSheet({
     this.initialFrom = '',
     this.initialTo = '',
+    this.initialDate,
+    this.initialSeats,
   });
 
   @override
@@ -952,15 +1107,21 @@ class _PassengerFilterBottomSheetState
     extends State<_PassengerFilterBottomSheet> {
   late final TextEditingController _fromController;
   late final TextEditingController _toController;
+  String? _selectedDate;
+  int? _selectedSeats;
 
   bool get _hasText =>
       _fromController.text.trim().isNotEmpty ||
-      _toController.text.trim().isNotEmpty;
+      _toController.text.trim().isNotEmpty ||
+      _selectedDate != null ||
+      _selectedSeats != null;
 
   bool get _canApply =>
       _hasText ||
       widget.initialFrom.trim().isNotEmpty ||
-      widget.initialTo.trim().isNotEmpty;
+      widget.initialTo.trim().isNotEmpty ||
+      widget.initialDate != null ||
+      widget.initialSeats != null;
 
   @override
   void initState() {
@@ -969,6 +1130,27 @@ class _PassengerFilterBottomSheetState
       ..addListener(() => setState(() {}));
     _toController = TextEditingController(text: widget.initialTo)
       ..addListener(() => setState(() {}));
+    _selectedDate = widget.initialDate;
+    _selectedSeats = widget.initialSeats;
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final initial = _selectedDate != null
+        ? (DateTime.tryParse(_selectedDate!) ?? now)
+        : now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: now.subtract(const Duration(days: 1)),
+      lastDate: now.add(const Duration(days: 90)),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedDate =
+            '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+      });
+    }
   }
 
   @override
@@ -1029,10 +1211,14 @@ class _PassengerFilterBottomSheetState
                     ? () {
                         _fromController.clear();
                         _toController.clear();
+                        setState(() {
+                          _selectedDate = null;
+                          _selectedSeats = null;
+                        });
                       }
                     : null,
                 child: Text(
-                  'Очистить',
+                  'Сбросить',
                   style: TextStyle(
                     color: _hasText
                         ? const Color(0xFFFF383C)
@@ -1126,7 +1312,118 @@ class _PassengerFilterBottomSheetState
             ],
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+
+          // Дата и количество мест
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: _pickDate,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: _selectedDate != null
+                            ? const Color(0xFF1EB74D)
+                            : const Color(0xFFE4E5E6),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.calendar_today_rounded,
+                          size: 16,
+                          color: Color(0xFF61636B),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _selectedDate ?? 'Любая дата',
+                            style: const TextStyle(
+                              color: Color(0xFF0C0C0C),
+                              fontSize: 13,
+                              fontFamily: 'Gilroy',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: _selectedSeats != null
+                        ? const Color(0xFF1EB74D)
+                        : const Color(0xFFE4E5E6),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Мест:',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF61636B),
+                        fontFamily: 'Gilroy',
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 28),
+                      icon: const Icon(Icons.remove_rounded, size: 18),
+                      onPressed: () {
+                        setState(() {
+                          if (_selectedSeats == null || _selectedSeats! <= 1) {
+                            _selectedSeats = null;
+                          } else {
+                            _selectedSeats = _selectedSeats! - 1;
+                          }
+                        });
+                      },
+                    ),
+                    Text(
+                      '${_selectedSeats ?? 'Любое'}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0C0C0C),
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 28),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      onPressed: () {
+                        setState(() {
+                          final current = _selectedSeats ?? 0;
+                          _selectedSeats = (current + 1).clamp(1, 4);
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 18),
 
           // CTA: Применить
           SizedBox(
@@ -1138,6 +1435,8 @@ class _PassengerFilterBottomSheetState
                       Navigator.of(context).pop((
                         from: _fromController.text.trim(),
                         to: _toController.text.trim(),
+                        date: _selectedDate,
+                        seats: _selectedSeats,
                       ));
                     },
                     style: ElevatedButton.styleFrom(

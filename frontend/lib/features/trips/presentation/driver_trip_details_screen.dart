@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:blablacar_ru/core/models/booking_model.dart';
+import 'package:blablacar_ru/core/models/trip_model.dart';
+import 'package:blablacar_ru/core/providers/app_providers.dart';
+import 'package:blablacar_ru/core/widgets/mapbox_route_map.dart';
 import 'package:blablacar_ru/features/trips/domain/trip_creation_draft.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_booking_request_screen.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_create_trip_step2_screen.dart';
@@ -7,11 +12,12 @@ import 'package:blablacar_ru/features/trips/presentation/driver_edit_trip_step2_
 import 'package:blablacar_ru/features/trips/presentation/driver_passenger_profile_screen.dart';
 
 /// Screen: "Поездка" (Driver Trip Details)
-/// Displays route with collapsible stops, pricing breakdown, date/seats,
-/// extra services, driver & vehicle card, edit menu (strictly before first
-/// passenger joins), seats editor, and trip cancellation with 2/30-day ban rule.
-class DriverTripDetailsScreen extends StatefulWidget {
+/// Displays route with collapsible stops, pricing breakdown, Mapbox route map,
+/// date/seats, extra services, live passenger requests with confirm/reject, and trip card.
+class DriverTripDetailsScreen extends ConsumerStatefulWidget {
   final TripCreationDraft draft;
+  final String? tripId;
+  final TripItem? tripItem;
   final int bookedPassengersCount;
   final int totalSeats;
   final int cancellationsLast30Days;
@@ -20,6 +26,8 @@ class DriverTripDetailsScreen extends StatefulWidget {
   const DriverTripDetailsScreen({
     super.key,
     required this.draft,
+    this.tripId,
+    this.tripItem,
     this.bookedPassengersCount = 0,
     this.totalSeats = 24,
     this.cancellationsLast30Days = 0,
@@ -27,11 +35,12 @@ class DriverTripDetailsScreen extends StatefulWidget {
   });
 
   @override
-  State<DriverTripDetailsScreen> createState() =>
+  ConsumerState<DriverTripDetailsScreen> createState() =>
       _DriverTripDetailsScreenState();
 }
 
-class _DriverTripDetailsScreenState extends State<DriverTripDetailsScreen> {
+class _DriverTripDetailsScreenState
+    extends ConsumerState<DriverTripDetailsScreen> {
   bool _stopsExpanded = true;
   bool _showMenu = false;
   bool _passengerIntakeClosed = false;
@@ -41,6 +50,7 @@ class _DriverTripDetailsScreenState extends State<DriverTripDetailsScreen> {
   late int _availableSeats;
   late int _cancellationsCount;
   bool _driverBlocked30Days = false;
+  String? _decidingBookingId;
 
   @override
   void initState() {
@@ -552,11 +562,46 @@ class _DriverTripDetailsScreenState extends State<DriverTripDetailsScreen> {
                             ),
                             const SizedBox(height: 12),
 
+                            // Mapbox Route Map
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 16),
+                              child: MapboxRouteMap(
+                                fromCoords: widget.tripItem?.fromCoords,
+                                toCoords: widget.tripItem?.toCoords,
+                                fromLabel: startPoint,
+                                toLabel: endPoint,
+                                height: 185,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+
                             // Card 2: Date, Seats, Arrival, Options
                             _buildDetailsCard(),
 
-                            // Section: "Пассажиры" (when passengers have booked / responded)
-                            if (widget.bookedPassengersCount > 0) ...[
+                            // Section: "Заявки пассажиров" (live) or mock "Пассажиры"
+                            if (widget.tripId != null) ...[
+                              const SizedBox(height: 20),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 16),
+                                child: Text(
+                                  'Заявки пассажиров',
+                                  style: TextStyle(
+                                    color: Color(0xFF0C0C0C),
+                                    fontSize: 15,
+                                    fontFamily: 'Gilroy',
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.33,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              _buildLiveBookingsSection(
+                                startPoint: startPoint,
+                                stops: stops,
+                                endPoint: endPoint,
+                              ),
+                            ] else if (widget.bookedPassengersCount > 0) ...[
                               const SizedBox(height: 20),
                               const Padding(
                                 padding: EdgeInsets.symmetric(horizontal: 16),
@@ -1321,6 +1366,352 @@ class _DriverTripDetailsScreenState extends State<DriverTripDetailsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _decideLiveBooking(
+    DriverTripBookingItem booking,
+    bool confirm,
+  ) async {
+    if (_decidingBookingId != null) return;
+    setState(() => _decidingBookingId = booking.id);
+    try {
+      final repo = ref.read(bookingsRepositoryProvider);
+      if (confirm) {
+        await repo.confirmBooking(booking.id);
+        if (!booking.isParcelOnly) {
+          _availableSeats =
+              (_availableSeats - booking.seatsCount).clamp(0, _totalSeats);
+        }
+      } else {
+        await repo.rejectBooking(booking.id);
+      }
+
+      if (widget.tripId != null) {
+        ref.invalidate(driverTripBookingsProvider(widget.tripId!));
+      }
+      ref.invalidate(myDriverTripsProvider);
+      ref.invalidate(tripsSearchProvider);
+
+      if (!mounted) return;
+      setState(() {
+        _toastMessage = confirm ? 'Бронь подтверждена' : 'Бронь отклонена';
+        _showSavedToast = true;
+      });
+      Future.delayed(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _showSavedToast = false);
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _decidingBookingId = null);
+    }
+  }
+
+  Widget _buildLiveBookingsSection({
+    required String startPoint,
+    required List<String> stops,
+    required String endPoint,
+  }) {
+    final tripId = widget.tripId!;
+    final asyncBookings = ref.watch(driverTripBookingsProvider(tripId));
+
+    return asyncBookings.when(
+      loading: () => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Center(
+          child: CircularProgressIndicator(color: Color(0xFF1EB74D)),
+        ),
+      ),
+      error: (err, _) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            Text(
+              err.toString(),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFF61636B), fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => ref.invalidate(driverTripBookingsProvider(tripId)),
+              child: const Text('Обновить'),
+            ),
+          ],
+        ),
+      ),
+      data: (bookings) {
+        if (bookings.isEmpty) {
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Text(
+              'Пока нет входящих заявок от пассажиров',
+              style: TextStyle(
+                color: Color(0xFF61636B),
+                fontSize: 14,
+                fontFamily: 'Gilroy',
+              ),
+            ),
+          );
+        }
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              for (int i = 0; i < bookings.length; i++) ...[
+                if (i > 0) ...[
+                  const SizedBox(height: 12),
+                  const Divider(height: 1, color: Color(0xFFF1F2F3)),
+                  const SizedBox(height: 12),
+                ],
+                _buildLiveBookingRow(
+                  bookings[i],
+                  startPoint: startPoint,
+                  stops: stops,
+                  endPoint: endPoint,
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildLiveBookingRow(
+    DriverTripBookingItem b, {
+    required String startPoint,
+    required List<String> stops,
+    required String endPoint,
+  }) {
+    final isDeciding = _decidingBookingId == b.id;
+    final statusColor = b.isConfirmed
+        ? const Color(0xFF1EB74D)
+        : (b.isRejected || b.status == 'cancelled')
+            ? const Color(0xFFEB4244)
+            : const Color(0xFFDBB109);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: () async {
+            if (!b.isPending) {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => DriverPassengerProfileScreen(
+                    name: b.passengerName,
+                    phoneNumber: b.passengerPhone,
+                    rating: b.passengerRatingDisplay,
+                    tripsCount: 0,
+                    showContactInfo: b.isConfirmed,
+                    showChatButton: b.isConfirmed,
+                    pickupPoint: startPoint,
+                    dropoffPoint: endPoint,
+                  ),
+                ),
+              );
+              return;
+            }
+            final decision = await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => DriverBookingRequestScreen(
+                  tripStartPoint: startPoint,
+                  tripStops: stops,
+                  tripEndPoint: endPoint,
+                  passengerPickup: startPoint,
+                  passengerDropoff: endPoint,
+                  passengerName: b.passengerName,
+                  passengerRating: b.passengerRatingDisplay,
+                  passengerTripsCount: 0,
+                  passengerPhone: b.passengerPhone,
+                  requestedSeats: b.seatsCount,
+                  availableSeats: _availableSeats,
+                  totalSeats: _totalSeats,
+                  pricePerSeat:
+                      widget.draft.basePrice > 0 ? widget.draft.basePrice : 350,
+                ),
+              ),
+            );
+            if (decision != null && mounted) {
+              await _decideLiveBooking(b, decision);
+            }
+          },
+          borderRadius: BorderRadius.circular(8),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE4E5E6),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.person,
+                  size: 22,
+                  color: Color(0xFF61636B),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            b.passengerName,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFF0C0C0C),
+                              fontSize: 15,
+                              fontFamily: 'Gilroy',
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          b.statusLabel,
+                          style: TextStyle(
+                            color: statusColor,
+                            fontSize: 12,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 15,
+                          color: Color(0xFFFFB800),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            '${b.passengerRatingDisplay} • ${b.isParcelOnly ? 'Посылка ${b.parcelSize ?? 'S'}' : '${b.seatsCount} мест.'} • ${b.isPaid ? 'Оплачено' : 'Не оплачено'}',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFF61636B),
+                              fontSize: 13,
+                              fontFamily: 'Gilroy',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: Color(0xFF0C0C0C),
+              ),
+            ],
+          ),
+        ),
+        if (b.isPending) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 38,
+                  child: OutlinedButton(
+                    onPressed:
+                        isDeciding ? null : () => _decideLiveBooking(b, false),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFEB4244),
+                      side: const BorderSide(color: Color(0xFFEB4244)),
+                      padding: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Text(
+                      'Отклонить',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SizedBox(
+                  height: 38,
+                  child: ElevatedButton(
+                    onPressed:
+                        isDeciding ? null : () => _decideLiveBooking(b, true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF1EB74D),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: isDeciding
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Подтвердить',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 

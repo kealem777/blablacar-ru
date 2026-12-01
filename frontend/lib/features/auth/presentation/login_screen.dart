@@ -1,22 +1,25 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:blablacar_ru/core/providers/app_providers.dart';
 import 'package:blablacar_ru/features/auth/presentation/sms_verification_screen.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:blablacar_ru/features/legal/presentation/terms_of_use_screen.dart';
 
-class LoginScreen extends StatefulWidget {
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final TextEditingController _phoneController =
       TextEditingController(text: '+7 999 123-45-67');
   final FocusNode _phoneFocusNode = FocusNode();
   bool _isFocused = false;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -40,23 +43,38 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool get _isPhoneValid => _cleanPhone.length >= 10;
 
-  void _onGetCode() {
-    if (!_isPhoneValid) return;
+  Future<void> _onGetCode() async {
+    if (!_isPhoneValid || _isSubmitting) return;
 
     final rawPhone = _phoneController.text.trim();
     final formatted = rawPhone.startsWith('+') ? rawPhone : '+7 $rawPhone';
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => SmsVerificationScreen(
-          phoneNumber: formatted,
-          selectedCity: 'Москва',
-          role: UserTripRole.driver,
-          isLoginFlow: true,
+    setState(() => _isSubmitting = true);
+    try {
+      await ref.read(authControllerProvider.notifier).sendCode(formatted);
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => SmsVerificationScreen(
+            phoneNumber: formatted,
+            selectedCity: 'Павловск',
+            role: UserTripRole.passenger,
+            isLoginFlow: true,
+          ),
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
@@ -298,15 +316,24 @@ class _LoginScreenState extends State<LoginScreen> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        onPressed: isValid ? _onGetCode : null,
-                        child: const Text(
-                          'Получить код',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            height: 1.33,
-                          ),
-                        ),
+                        onPressed: (isValid && !_isSubmitting) ? _onGetCode : null,
+                        child: _isSubmitting
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text(
+                                'Получить код',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.33,
+                                ),
+                              ),
                       ),
                     ),
                   ],

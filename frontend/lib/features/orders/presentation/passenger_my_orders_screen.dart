@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/models/booking_model.dart';
+import '../../../core/providers/app_providers.dart';
 import '../../trips/presentation/passenger_trip_details_screen.dart';
 import '../../trips/presentation/passenger_trips_screen.dart';
 
@@ -113,55 +116,101 @@ class PassengerOrderItem {
 }
 
 /// Tab: "Мои заказы" (Passenger My Orders — Spec 6)
-class PassengerMyOrdersScreen extends StatefulWidget {
-  final List<PassengerOrderItem> initialOrders;
+class PassengerMyOrdersScreen extends ConsumerStatefulWidget {
+  final List<PassengerOrderItem>? initialOrders;
   final VoidCallback? onCreateOrderTap;
   final ValueChanged<PassengerOrderItem>? onOrderTap;
 
   const PassengerMyOrdersScreen({
     super.key,
-    this.initialOrders = PassengerOrderItem.mockOrders,
+    this.initialOrders,
     this.onCreateOrderTap,
     this.onOrderTap,
   });
 
   @override
-  State<PassengerMyOrdersScreen> createState() =>
+  ConsumerState<PassengerMyOrdersScreen> createState() =>
       _PassengerMyOrdersScreenState();
 }
 
-class _PassengerMyOrdersScreenState extends State<PassengerMyOrdersScreen> {
+class _PassengerMyOrdersScreenState
+    extends ConsumerState<PassengerMyOrdersScreen> {
   PassengerOrderFilter _selectedFilter = PassengerOrderFilter.all;
-  late List<PassengerOrderItem> _orders;
+  String? _payingBookingId;
 
-  @override
-  void initState() {
-    super.initState();
-    _orders = List.of(widget.initialOrders);
-  }
-
-  List<PassengerOrderItem> get _filteredOrders {
+  List<BookingItem> _filterLiveBookings(List<BookingItem> list) {
     switch (_selectedFilter) {
       case PassengerOrderFilter.all:
-        return _orders;
+        return list;
       case PassengerOrderFilter.created:
-        return _orders
+        return list.where((b) => b.status == 'pending').toList();
+      case PassengerOrderFilter.active:
+        return list
+            .where((b) =>
+                (b.status == 'pending' || b.status == 'confirmed') &&
+                b.tripStatus != 'completed')
+            .toList();
+      case PassengerOrderFilter.completed:
+        return list
+            .where((b) =>
+                b.tripStatus == 'completed' ||
+                b.status == 'cancelled' ||
+                b.status == 'rejected')
+            .toList();
+    }
+  }
+
+  List<PassengerOrderItem> _filterStaticOrders(List<PassengerOrderItem> orders) {
+    switch (_selectedFilter) {
+      case PassengerOrderFilter.all:
+        return orders;
+      case PassengerOrderFilter.created:
+        return orders
             .where((o) => o.status == PassengerOrderStatus.created)
             .toList();
       case PassengerOrderFilter.active:
-        return _orders
+        return orders
             .where((o) => o.status == PassengerOrderStatus.active)
             .toList();
       case PassengerOrderFilter.completed:
-        return _orders
+        return orders
             .where((o) => o.status == PassengerOrderStatus.completed)
             .toList();
     }
   }
 
+  Future<void> _payBooking(BookingItem booking) async {
+    if (_payingBookingId != null) return;
+    setState(() => _payingBookingId = booking.id);
+    try {
+      await ref.read(bookingsRepositoryProvider).payBooking(booking.id);
+      ref.invalidate(myBookingsProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Оплачено'),
+          backgroundColor: Color(0xFF1EB74D),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _payingBookingId = null);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final visibleOrders = _filteredOrders;
+    final staticOrders = widget.initialOrders;
+    final asyncBookings =
+        staticOrders == null ? ref.watch(myBookingsProvider) : null;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1F2F3),
@@ -242,14 +291,83 @@ class _PassengerMyOrdersScreenState extends State<PassengerMyOrdersScreen> {
 
             // Body: Empty state or orders list
             Expanded(
-              child: visibleOrders.isEmpty
-                  ? _buildEmptyState(context)
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(0, 14, 0, 100),
-                      itemCount: visibleOrders.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (_, index) =>
-                          _buildOrderCard(visibleOrders[index]),
+              child: staticOrders != null
+                  ? (_filterStaticOrders(staticOrders).isEmpty
+                      ? _buildEmptyState(context)
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(0, 14, 0, 100),
+                          itemCount: _filterStaticOrders(staticOrders).length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 12),
+                          itemBuilder: (_, index) => _buildOrderCard(
+                            _filterStaticOrders(staticOrders)[index],
+                          ),
+                        ))
+                  : asyncBookings!.when(
+                      loading: () => const Center(
+                        child: CircularProgressIndicator(
+                          color: Color(0xFF1EB74D),
+                        ),
+                      ),
+                      error: (err, _) => Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                err.toString(),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Color(0xFF61636B),
+                                  fontSize: 14,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              ElevatedButton(
+                                onPressed: () =>
+                                    ref.invalidate(myBookingsProvider),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF1EB74D),
+                                  foregroundColor: Colors.white,
+                                ),
+                                child: const Text('Повторить'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      data: (bookings) {
+                        final visible = _filterLiveBookings(bookings);
+                        return RefreshIndicator(
+                          color: const Color(0xFF1EB74D),
+                          onRefresh: () => ref.refresh(myBookingsProvider.future),
+                          child: visible.isEmpty
+                              ? ListView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  children: [
+                                    SizedBox(
+                                      height:
+                                          MediaQuery.of(context).size.height *
+                                              0.55,
+                                      child: _buildEmptyState(context),
+                                    ),
+                                  ],
+                                )
+                              : ListView.separated(
+                                  physics: const AlwaysScrollableScrollPhysics(
+                                    parent: BouncingScrollPhysics(),
+                                  ),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 14, 16, 100),
+                                  itemCount: visible.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(height: 12),
+                                  itemBuilder: (_, index) =>
+                                      _buildLiveBookingCard(visible[index]),
+                                ),
+                        );
+                      },
                     ),
             ),
           ],
@@ -332,6 +450,229 @@ class _PassengerMyOrdersScreenState extends State<PassengerMyOrdersScreen> {
                 ),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiveBookingCard(BookingItem booking) {
+    final dep = booking.departureAt?.toLocal();
+    final dateStr = dep != null
+        ? '${dep.day.toString().padLeft(2, '0')}.${dep.month.toString().padLeft(2, '0')}, '
+            '${dep.hour.toString().padLeft(2, '0')}:${dep.minute.toString().padLeft(2, '0')}'
+        : '—';
+    final statusColor = booking.status == 'confirmed'
+        ? const Color(0xFF1EB74D)
+        : booking.isCancelled
+            ? const Color(0xFFEB4244)
+            : const Color(0xFFF59E0B);
+    final payColor =
+        booking.isPaid ? const Color(0xFF1EB74D) : const Color(0xFFF59E0B);
+
+    return GestureDetector(
+      onTap: () {
+        final offer = PassengerTripOffer(
+          id: booking.tripId,
+          driverName: booking.driverName ?? 'Водитель',
+          driverRating: booking.driverRatingAvg,
+          driverReviewsCount: booking.driverReviewsCount,
+          driverRatingDisplay: booking.driverRatingDisplay,
+          driverTripsCount: 0,
+          startPoint: booking.fromSettlement ?? 'Отправление',
+          endPoint: booking.toSettlement ?? 'Прибытие',
+          departureLabel: dateStr,
+          arrivalLabel: 'Уточняется в пути',
+          availableSeats: booking.seatsCount,
+          totalSeats: booking.seatsCount,
+          totalPrice: (booking.priceRub ?? 0).toDouble(),
+          isBus: booking.vehicleType == 'bus',
+          vehicleName: booking.carModel ?? 'Автомобиль',
+          vehiclePlate: booking.carPlate ?? '—',
+        );
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => PassengerTripDetailsScreen(
+              trip: offer,
+              initialBooking: booking,
+              isBooked: true,
+              isCompleted: booking.tripStatus == 'completed',
+              useRedCancelOutline: true,
+            ),
+          ),
+        );
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      booking.statusLabel,
+                      style: TextStyle(
+                        color: statusColor,
+                        fontSize: 12,
+                        fontFamily: 'Gilroy',
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: payColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    booking.paymentStatusLabel,
+                    style: TextStyle(
+                      color: payColor,
+                      fontSize: 12,
+                      fontFamily: 'Gilroy',
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _buildRoutePoint(
+              filled: true,
+              address: booking.fromSettlement ?? 'Пункт отправления',
+            ),
+            SizedBox(
+              width: 10,
+              height: 14,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: List.generate(
+                  2,
+                  (_) => Container(
+                    width: 1.5,
+                    height: 3,
+                    color: const Color(0xFFCACBCE),
+                  ),
+                ),
+              ),
+            ),
+            _buildRoutePoint(
+              filled: false,
+              address: booking.toSettlement ?? 'Пункт назначения',
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Icon(Icons.person_rounded,
+                    size: 16, color: Color(0xFF61636B)),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    '${booking.driverName ?? 'Водитель'} • ${booking.driverRatingDisplay}',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFF61636B),
+                      fontSize: 13,
+                      fontFamily: 'Gilroy',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFE4E5E6)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.calendar_today_rounded,
+                          size: 14, color: Color(0xFF95969C)),
+                      const SizedBox(width: 6),
+                      Text(
+                        '$dateStr • ${booking.isParcelOnly ? 'Посылка ${booking.parcelSize ?? 'S'}' : '${booking.seatsCount} ${_pluralSeats(booking.seatsCount)}'}',
+                        style: const TextStyle(
+                          color: Color(0xFF0C0C0C),
+                          fontSize: 13,
+                          fontFamily: 'Gilroy',
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    '${booking.totalPriceRub} ₽',
+                    style: const TextStyle(
+                      color: Color(0xFF0C0C0C),
+                      fontSize: 18,
+                      fontFamily: 'Gilroy',
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (booking.canPay) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                height: 42,
+                child: ElevatedButton(
+                  onPressed: _payingBookingId == booking.id
+                      ? null
+                      : () => _payBooking(booking),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1EB74D),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: _payingBookingId == booking.id
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          'Оплатить ${booking.totalPriceRub} ₽',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

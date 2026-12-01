@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:blablacar_ru/core/providers/app_providers.dart';
 import 'package:blablacar_ru/features/trips/domain/trip_creation_draft.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_trip_published_screen.dart';
 
-class DriverCreateTripStep6Screen extends StatefulWidget {
+class DriverCreateTripStep6Screen extends ConsumerStatefulWidget {
   final TripCreationDraft draft;
 
   const DriverCreateTripStep6Screen({
@@ -12,18 +14,115 @@ class DriverCreateTripStep6Screen extends StatefulWidget {
   });
 
   @override
-  State<DriverCreateTripStep6Screen> createState() =>
+  ConsumerState<DriverCreateTripStep6Screen> createState() =>
       _DriverCreateTripStep6ScreenState();
 }
 
 class _DriverCreateTripStep6ScreenState
-    extends State<DriverCreateTripStep6Screen> {
+    extends ConsumerState<DriverCreateTripStep6Screen> {
   late BookingApprovalType _bookingType;
+  bool _isPublishing = false;
 
   @override
   void initState() {
     super.initState();
     _bookingType = widget.draft.bookingType;
+  }
+
+  Future<void> _publishTripToServer() async {
+    if (_isPublishing) return;
+    setState(() => _isPublishing = true);
+
+    try {
+      final baseDate = widget.draft.departureDate ??
+          DateTime.now().add(const Duration(days: 1));
+      final depTod = widget.draft.departureTime ??
+          const TimeOfDay(hour: 9, minute: 0);
+      var depAt = DateTime(
+        baseDate.year,
+        baseDate.month,
+        baseDate.day,
+        depTod.hour,
+        depTod.minute,
+      );
+      if (depAt.isBefore(DateTime.now().add(const Duration(minutes: 5)))) {
+        depAt = DateTime.now().add(const Duration(hours: 2));
+      }
+
+      DateTime arrAt;
+      if (widget.draft.arrivalTime != null) {
+        final aTod = widget.draft.arrivalTime!;
+        final candidate = DateTime(
+          depAt.year,
+          depAt.month,
+          depAt.day,
+          aTod.hour,
+          aTod.minute,
+        );
+        arrAt = candidate.isAfter(depAt)
+            ? candidate
+            : candidate.add(const Duration(days: 1));
+      } else {
+        arrAt = depAt.add(const Duration(hours: 2));
+      }
+
+      final from = widget.draft.departurePoint.trim().isNotEmpty
+          ? widget.draft.departurePoint.trim()
+          : 'с. Заречное';
+      final to = widget.draft.destinationPoint.trim().isNotEmpty
+          ? widget.draft.destinationPoint.trim()
+          : 'г. Павловск (Райцентр)';
+
+      await ref.read(tripsRepositoryProvider).createTrip(
+            fromSettlement: from,
+            toSettlement: to,
+            intermediateStops: widget.draft.intermediateStops
+                .where((s) => s.trim().isNotEmpty)
+                .toList(),
+            departureAt: depAt,
+            arrivalAt: arrAt,
+            priceRub: widget.draft.basePrice.round().clamp(0, 100000),
+            boardingMinPriceRub:
+                widget.draft.boardingMinPrice.round().clamp(0, 100000),
+            seatsTotal: widget.draft.passengerSeats.clamp(1, 60),
+            vehicleType: widget.draft.vehicleType == TripVehicleType.bus
+                ? 'bus'
+                : 'car',
+            allowsLuggage: widget.draft.allowsLuggage,
+            allowsPets: widget.draft.allowsPets,
+            hasChildSeat: widget.draft.hasChildSeat,
+            allowsParcel: widget.draft.allowsParcel,
+            parcelSizes: widget.draft.selectedParcelSizes
+                .map((e) => e.name.toUpperCase())
+                .toList(),
+            bookingMode: _bookingType == BookingApprovalType.instant
+                ? 'instant'
+                : 'standard',
+          );
+
+      ref.invalidate(myDriverTripsProvider);
+      ref.invalidate(tripsSearchProvider);
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => DriverTripPublishedScreen(
+            draft: widget.draft,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isPublishing = false);
+    }
   }
 
   void _onPublishTrip() {
@@ -697,18 +796,12 @@ class _DriverCreateTripStep6ScreenState
                           // Button: Да, опубликовать
                           Expanded(
                             child: InkWell(
-                              onTap: () {
-                                Navigator.pop(ctx);
-                                Navigator.pushReplacement(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        DriverTripPublishedScreen(
-                                      draft: widget.draft,
-                                    ),
-                                  ),
-                                );
-                              },
+                              onTap: _isPublishing
+                                  ? null
+                                  : () async {
+                                      Navigator.pop(ctx);
+                                      await _publishTripToServer();
+                                    },
                               borderRadius: BorderRadius.circular(12),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(

@@ -228,6 +228,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           phoneNumber: widget.phoneNumber,
           selectedCity: widget.selectedCity,
           role: widget.role,
+          avatarUrl: _selectedPhotoUrl,
         ),
       ),
     );
