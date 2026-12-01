@@ -19,6 +19,12 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// Workaround: Android Lint crashes on JDK 17 (List.removeLast) in plugin libraries.
+subprojects {
+    tasks.matching { it.name.startsWith("lintVital") || it.name.startsWith("lintAnalyze") }
+        .configureEach { enabled = false }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
