@@ -2,7 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class TermsOfUseScreen extends StatelessWidget {
-  const TermsOfUseScreen({super.key});
+  final bool showAcceptButton;
+  final VoidCallback? onAccept;
+
+  const TermsOfUseScreen({
+    super.key,
+    this.showAcceptButton = false,
+    this.onAccept,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +160,41 @@ class TermsOfUseScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              if (showAcceptButton)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFF1F2F3),
+                    border: Border(
+                      top: BorderSide(color: Color(0xFFE4E5E6), width: 1),
+                    ),
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: onAccept ?? () => Navigator.pop(context, true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1EB74D),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'Далее',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

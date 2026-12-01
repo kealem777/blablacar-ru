@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:blablacar_ru/features/auth/presentation/phone_auth_screen.dart';
+import 'package:blablacar_ru/features/legal/presentation/terms_of_use_screen.dart';
 
 class CitySelectionScreen extends StatefulWidget {
   final UserTripRole? role;
@@ -140,12 +141,24 @@ class _CitySelectionScreenState extends State<CitySelectionScreen> {
     if (widget.onCitySelected != null) {
       widget.onCitySelected!(_selectedCity!);
     } else {
+      final city = _selectedCity!;
+      final role = widget.role ?? UserTripRole.passenger;
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => PhoneAuthScreen(
-            selectedCity: _selectedCity!,
-            role: widget.role ?? UserTripRole.passenger,
+          builder: (termsCtx) => TermsOfUseScreen(
+            showAcceptButton: true,
+            onAccept: () {
+              Navigator.push(
+                termsCtx,
+                MaterialPageRoute(
+                  builder: (_) => PhoneAuthScreen(
+                    selectedCity: city,
+                    role: role,
+                  ),
+                ),
+              );
+            },
           ),
         ),
       );

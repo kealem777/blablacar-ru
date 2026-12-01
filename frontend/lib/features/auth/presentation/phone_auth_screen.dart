@@ -22,8 +22,7 @@ class PhoneAuthScreen extends ConsumerStatefulWidget {
 }
 
 class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
-  final TextEditingController _phoneController =
-      TextEditingController(text: '(999) 123-45-67');
+  final TextEditingController _phoneController = TextEditingController();
   bool _agreedToTerms = true;
   bool _isSubmitting = false;
 

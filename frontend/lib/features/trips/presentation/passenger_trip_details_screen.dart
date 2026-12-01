@@ -1157,7 +1157,10 @@ class _PassengerTripDetailsScreenState
     }
   }
 
-  Future<void> _handleCancelLiveBooking(BookingItem booking) async {
+  Future<void> _handleCancelLiveBooking(
+    BookingItem booking, {
+    int? refundAmount,
+  }) async {
     if (_isActionLoading) return;
     setState(() => _isActionLoading = true);
     try {
@@ -1169,7 +1172,9 @@ class _PassengerTripDetailsScreenState
       ref.invalidate(tripsSearchProvider);
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) => PassengerBookingSuccessScreen.bookingCancelled(),
+          builder: (_) => PassengerBookingSuccessScreen.bookingCancelled(
+            refundAmount: refundAmount,
+          ),
         ),
       );
     } catch (e) {
@@ -1354,19 +1359,28 @@ class _PassengerTripDetailsScreenState
                         ? null
                         : (widget.onCancelBookingTap ??
                             () async {
-                              if (liveBooking != null) {
-                                final refundTotal =
-                                    liveBooking.isPaid ? liveBooking.totalPriceRub : null;
-                                final firstConfirm =
-                                    await showPassengerCancelWithLimitDialog(
-                                  context,
-                                  cancellationsIn30Days: 0,
-                                  refundAmount: refundTotal,
-                                );
-                                if (firstConfirm != true || !context.mounted) return;
-                                await _handleCancelLiveBooking(liveBooking);
-                                return;
-                              }
+                                if (liveBooking != null) {
+                                  final refundTotal =
+                                      liveBooking.totalPriceRub > 0
+                                          ? liveBooking.totalPriceRub
+                                          : (trip.totalPrice.toInt() *
+                                              liveBooking.seatsCount);
+                                  final firstConfirm =
+                                      await showPassengerCancelWithLimitDialog(
+                                    context,
+                                    cancellationsIn30Days:
+                                        widget.cancellationsIn30Days,
+                                    refundAmount: refundTotal,
+                                  );
+                                  if (firstConfirm != true || !context.mounted) {
+                                    return;
+                                  }
+                                  await _handleCancelLiveBooking(
+                                    liveBooking,
+                                    refundAmount: refundTotal,
+                                  );
+                                  return;
+                                }
                               final refundTotal =
                                   trip.totalPrice.toInt() + widget.commissionAmount;
                               final firstConfirm =
@@ -1407,11 +1421,15 @@ class _PassengerTripDetailsScreenState
                             }),
                     style: OutlinedButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: widget.useRedCancelOutline
+                      foregroundColor: (widget.useRedCancelOutline ||
+                              liveBooking != null ||
+                              widget.isBooked)
                           ? const Color(0xFFEB4244)
                           : const Color(0xFF1EB74D),
                       side: BorderSide(
-                        color: widget.useRedCancelOutline
+                        color: (widget.useRedCancelOutline ||
+                                liveBooking != null ||
+                                widget.isBooked)
                             ? const Color(0xFFEB4244)
                             : const Color(0xFF1EB74D),
                         width: 1,
@@ -1423,7 +1441,9 @@ class _PassengerTripDetailsScreenState
                     child: Text(
                       'Отменить бронь',
                       style: TextStyle(
-                        color: widget.useRedCancelOutline
+                        color: (widget.useRedCancelOutline ||
+                                liveBooking != null ||
+                                widget.isBooked)
                             ? const Color(0xFFEB4244)
                             : const Color(0xFF1EB74D),
                         fontSize: 13,

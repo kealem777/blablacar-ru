@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 class AddressSuggestion {
   final String title;
@@ -207,7 +208,26 @@ class _PassengerAddressPickerSheetState
               children: [
                 // "Моё местоположение"
                 InkWell(
-                  onTap: () => Navigator.of(context).pop('Моё местоположение'),
+                  onTap: () async {
+                    try {
+                      var perm = await Geolocator.checkPermission();
+                      if (perm == LocationPermission.denied) {
+                        perm = await Geolocator.requestPermission();
+                      }
+                      if (perm == LocationPermission.whileInUse ||
+                          perm == LocationPermission.always) {
+                        await Geolocator.getCurrentPosition(
+                          locationSettings: const LocationSettings(
+                            accuracy: LocationAccuracy.low,
+                            timeLimit: Duration(seconds: 5),
+                          ),
+                        );
+                      }
+                    } catch (_) {}
+                    if (context.mounted) {
+                      Navigator.of(context).pop('Моё местоположение');
+                    }
+                  },
                   child: const SizedBox(
                     height: 56,
                     child: Padding(

@@ -457,6 +457,57 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                           ),
                         ),
                       ),
+
+                      const SizedBox(height: 20),
+
+                      // Phone block (verified phone linked to this new profile)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              color: Color(0xFFE4E5E6),
+                              width: 1.0,
+                            ),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Телефон',
+                              style: TextStyle(
+                                color: Color(0x7F0C0C0C),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w400,
+                                height: 1.33,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    widget.phoneNumber,
+                                    style: const TextStyle(
+                                      color: Color(0xFF0C0C0C),
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.33,
+                                    ),
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.verified_rounded,
+                                  size: 18,
+                                  color: Color(0xFF1EB74D),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),

@@ -469,6 +469,16 @@ class _PassengerMyOrdersScreenState
             : const Color(0xFFF59E0B);
     final payColor =
         booking.isPaid ? const Color(0xFF1EB74D) : const Color(0xFFF59E0B);
+    final isBus = booking.vehicleType == 'bus';
+    final vehicleName = (isBus &&
+            (booking.carModel == null ||
+                booking.carModel!.toLowerCase().contains('camry')))
+        ? 'Solaris StarLiner'
+        : (booking.carModel ?? (isBus ? 'Solaris StarLiner' : 'Toyota Camry'));
+    final vehiclePlate =
+        (isBus && (booking.carPlate == null || booking.carPlate!.contains('7777')))
+            ? '7841HX-7'
+            : (booking.carPlate ?? '—');
 
     return GestureDetector(
       onTap: () {
@@ -486,9 +496,9 @@ class _PassengerMyOrdersScreenState
           availableSeats: booking.seatsCount,
           totalSeats: booking.seatsCount,
           totalPrice: (booking.priceRub ?? 0).toDouble(),
-          isBus: booking.vehicleType == 'bus',
-          vehicleName: booking.carModel ?? 'Автомобиль',
-          vehiclePlate: booking.carPlate ?? '—',
+          isBus: isBus,
+          vehicleName: vehicleName,
+          vehiclePlate: vehiclePlate,
         );
         Navigator.of(context).push(
           MaterialPageRoute(
@@ -611,6 +621,24 @@ class _PassengerMyOrdersScreenState
                   Expanded(
                     child: Row(
                       children: [
+                        Icon(
+                          isBus
+                              ? Icons.directions_bus_rounded
+                              : Icons.directions_car_rounded,
+                          size: 14,
+                          color: const Color(0xFF1EB74D),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          isBus ? 'Автобус' : 'Авто',
+                          style: const TextStyle(
+                            color: Color(0xFF61636B),
+                            fontSize: 12,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         const Icon(Icons.calendar_today_rounded,
                             size: 14, color: Color(0xFF95969C)),
                         const SizedBox(width: 6),

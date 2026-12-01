@@ -27,7 +27,7 @@ String resolveVehicleAsset({String? modelName, bool isBus = false}) {
               modelName.toLowerCase().contains('gazelle') ||
               modelName.toLowerCase().contains('solaris') ||
               modelName.toLowerCase().contains('sprinter')))) {
-    return 'assets/images/bus_gazelle_green.png';
+    return 'assets/images/vehicle_bus_solaris.png';
   }
   return 'assets/images/vehicle_camry.png';
 }
