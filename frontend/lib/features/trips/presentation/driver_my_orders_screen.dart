@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:blablacar_ru/core/models/trip_model.dart';
 import 'package:blablacar_ru/core/providers/app_providers.dart';
+import 'package:blablacar_ru/core/widgets/app_bottom_tab_bar.dart';
 import 'package:blablacar_ru/features/trips/domain/trip_creation_draft.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_create_trip_step1_screen.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_trip_details_screen.dart';
@@ -1011,103 +1012,14 @@ class _DriverMyOrdersScreenState extends ConsumerState<DriverMyOrdersScreen> {
 
   // MARK: - Bottom Navigation Bar
   Widget _buildBottomNavigationBar() {
-    return Container(
-      width: double.infinity,
-      height: 74,
-      decoration: const BoxDecoration(
-        color: Color(0xFFF1F2F3),
-        border: Border(
-          top: BorderSide(color: Color(0xFFE4E5E6), width: 1),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // 1. Поездки
-          _buildNavItem(
-            icon: Icons.directions_car_outlined,
-            label: 'Поездки',
-            isActive: false,
-          ),
-
-          // 2. Мои заказы (Active)
-          _buildNavItem(
-            icon: Icons.inventory_2_rounded,
-            label: 'Мои заказы',
-            isActive: true,
-          ),
-
-          // 3. Center Floating Action Button (48x48 rounded square, borderRadius 12)
-          GestureDetector(
-            onTap: _openCreateTripScreen,
-            child: Container(
-              width: 48,
-              height: 48,
-              decoration: ShapeDecoration(
-                color: const Color(0xFF1EB74D),
-                shape: RoundedRectangleBorder(
-                  side: const BorderSide(
-                    width: 3,
-                    strokeAlign: BorderSide.strokeAlignOutside,
-                    color: Color(0xFFF1F2F3),
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: const Icon(
-                Icons.add_rounded,
-                color: Colors.white,
-                size: 24,
-              ),
-            ),
-          ),
-
-          // 4. Чаты
-          _buildNavItem(
-            icon: Icons.chat_bubble_outline_rounded,
-            label: 'Чаты',
-            isActive: false,
-          ),
-
-          // 5. Профиль
-          _buildNavItem(
-            icon: Icons.person_outline_rounded,
-            label: 'Профиль',
-            isActive: false,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNavItem({
-    required IconData icon,
-    required String label,
-    required bool isActive,
-  }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(
-          icon,
-          size: 20,
-          color: isActive ? const Color(0xFF0C0C0C) : const Color(0x7F0C0C0C),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: isActive ? const Color(0xFF0C0C0C) : const Color(0x7F0C0C0C),
-            fontSize: 10,
-            fontFamily: 'Inter',
-            fontWeight: FontWeight.w500,
-            height: 1.20,
-          ),
-        ),
-      ],
+    return AppBottomTabBar(
+      currentIndex: 1,
+      onTabSelected: (index) {
+        if (index != 1 && Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
+      },
+      onCenterPlusTap: _openCreateTripScreen,
     );
   }
 }

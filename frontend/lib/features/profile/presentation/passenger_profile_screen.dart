@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/review_model.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/widgets/app_media.dart';
+import '../../../core/widgets/figma_icons.dart';
 import '../../auth/presentation/phone_auth_screen.dart';
 import '../../onboarding/presentation/role_selection_screen.dart';
 import 'profile_personal_data_screen.dart';
@@ -217,7 +218,7 @@ class PassengerProfileScreen extends ConsumerWidget {
                     // Menu cards
                     _buildMenuTile(
                       context,
-                      icon: Icons.badge_rounded,
+                      iconKind: FigmaIconKind.switchRole,
                       title: 'Перейти в режим водителя',
                       onTap: onSwitchToDriverTap ??
                           () {
@@ -234,7 +235,7 @@ class PassengerProfileScreen extends ConsumerWidget {
                     const SizedBox(height: 10),
                     _buildMenuTile(
                       context,
-                      icon: Icons.account_circle_rounded,
+                      iconKind: FigmaIconKind.profile,
                       title: 'Личные данные',
                       subtitle: 'Имя, фото',
                       onTap: onPersonalDataTap ??
@@ -252,7 +253,7 @@ class PassengerProfileScreen extends ConsumerWidget {
                     const SizedBox(height: 10),
                     _buildMenuTile(
                       context,
-                      icon: Icons.map_rounded,
+                      iconKind: FigmaIconKind.map,
                       title: 'Сохраненные маршруты',
                       subtitle: 'Избранные адреса и поездки',
                       onTap: onSavedRoutesTap ??
@@ -265,7 +266,7 @@ class PassengerProfileScreen extends ConsumerWidget {
                     const SizedBox(height: 10),
                     _buildMenuTile(
                       context,
-                      icon: Icons.assignment_rounded,
+                      iconKind: FigmaIconKind.clipboard,
                       title: 'История заказов',
                       subtitle: 'Прошлые поездки и детали',
                       onTap: onOrderHistoryTap ??
@@ -278,7 +279,7 @@ class PassengerProfileScreen extends ConsumerWidget {
                     const SizedBox(height: 10),
                     _buildMenuTile(
                       context,
-                      icon: Icons.error_rounded,
+                      iconKind: FigmaIconKind.alertCircle,
                       title: 'Жалобы',
                       subtitle: 'Список жалоб',
                       onTap: onComplaintsTap ??
@@ -291,7 +292,7 @@ class PassengerProfileScreen extends ConsumerWidget {
                     const SizedBox(height: 10),
                     _buildMenuTile(
                       context,
-                      icon: Icons.notifications_rounded,
+                      iconKind: FigmaIconKind.bell,
                       title: 'Уведомления',
                       subtitle: 'Push-уведомления',
                       badgeCount: unreadNotificationsCount,
@@ -306,7 +307,7 @@ class PassengerProfileScreen extends ConsumerWidget {
                     const SizedBox(height: 10),
                     _buildMenuTile(
                       context,
-                      icon: Icons.account_balance_wallet_rounded,
+                      iconKind: FigmaIconKind.wallet,
                       title: 'Способ оплаты',
                       subtitle: 'Карты и способы оплаты',
                       onTap: onPaymentMethodsTap ??
@@ -319,7 +320,7 @@ class PassengerProfileScreen extends ConsumerWidget {
                     const SizedBox(height: 10),
                     _buildMenuTile(
                       context,
-                      icon: Icons.smartphone_rounded,
+                      iconKind: FigmaIconKind.smartphone,
                       title: 'Частые вопросы',
                       onTap: onFaqTap ??
                           () => Navigator.of(context).push(
@@ -331,7 +332,7 @@ class PassengerProfileScreen extends ConsumerWidget {
                     const SizedBox(height: 10),
                     _buildMenuTile(
                       context,
-                      icon: Icons.smartphone_rounded,
+                      iconKind: FigmaIconKind.smartphone,
                       title: 'О приложении',
                       subtitle: 'Версия, информация',
                       onTap: onAboutAppTap ??
@@ -396,7 +397,7 @@ class PassengerProfileScreen extends ConsumerWidget {
 
   Widget _buildMenuTile(
     BuildContext context, {
-    required IconData icon,
+    required FigmaIconKind iconKind,
     required String title,
     String? subtitle,
     int badgeCount = 0,
@@ -419,7 +420,12 @@ class PassengerProfileScreen extends ConsumerWidget {
                   color: Color(0xFFF3F3F3),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 22, color: const Color(0xFF61636B)),
+                alignment: Alignment.center,
+                child: FigmaIcon(
+                  kind: iconKind,
+                  size: 24,
+                  color: const Color(0xFF757575),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(

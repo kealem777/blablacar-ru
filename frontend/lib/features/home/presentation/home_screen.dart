@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:blablacar_ru/core/providers/app_providers.dart';
+import 'package:blablacar_ru/core/widgets/app_bottom_tab_bar.dart';
 import 'package:blablacar_ru/features/chat/presentation/chats_list_screen.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/welcome_screen.dart';
@@ -137,7 +138,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final isDriver = _currentRole == UserTripRole.driver;
-    final bottomInset = MediaQuery.of(context).padding.bottom;
     final authUser = ref.watch(authControllerProvider).user;
 
     final effectiveName = authUser?.displayName ?? widget.userName;
@@ -211,97 +211,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
           ],
         ),
-        bottomNavigationBar: Container(
-          padding: EdgeInsets.only(bottom: bottomInset),
-          decoration: const BoxDecoration(
-            color: Color(0xFFF1F2F3),
-            border: Border(
-              top: BorderSide(color: Color(0xFFE4E5E6), width: 1),
-            ),
-          ),
-          child: SizedBox(
-            height: 60,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                _buildNavItem(
-                  index: 0,
-                  icon: Icons.directions_car_rounded,
-                  label: 'Поездки',
-                ),
-                _buildNavItem(
-                  index: 1,
-                  icon: Icons.inventory_2_rounded,
-                  label: 'Мои заказы',
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: GestureDetector(
-                    onTap: _onCenterPlusTap,
-                    child: Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1EB74D),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.add_rounded,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    ),
-                  ),
-                ),
-                _buildNavItem(
-                  index: 2,
-                  icon: Icons.chat_bubble_rounded,
-                  label: 'Чаты',
-                ),
-                _buildNavItem(
-                  index: 3,
-                  icon: Icons.account_circle_rounded,
-                  label: 'Профиль',
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem({
-    required int index,
-    required IconData icon,
-    required String label,
-  }) {
-    final isSelected = _currentIndex == index;
-    final color =
-        isSelected ? const Color(0xFF0C0C0C) : const Color(0x7F0C0C0C);
-
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _currentIndex = index),
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 22, color: color),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: color,
-                fontSize: 10,
-                fontFamily: 'Gilroy',
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                height: 1.20,
-              ),
-            ),
-          ],
+        bottomNavigationBar: AppBottomTabBar(
+          currentIndex: _currentIndex,
+          onTabSelected: (index) => setState(() => _currentIndex = index),
+          onCenterPlusTap: _onCenterPlusTap,
         ),
       ),
     );

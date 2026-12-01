@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/review_model.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/widgets/app_media.dart';
+import '../../../core/widgets/figma_icons.dart';
 import '../../auth/presentation/phone_auth_screen.dart';
 import '../../onboarding/presentation/role_selection_screen.dart';
 import 'driver_vehicles_screen.dart';
@@ -233,7 +234,7 @@ class DriverProfileScreen extends ConsumerWidget {
 
                   // Menu Items
                   _ProfileMenuTile(
-                    icon: Icons.badge_rounded,
+                    iconKind: FigmaIconKind.switchRole,
                     title: isDriverMode
                         ? 'Перейти в режим пассажира'
                         : 'Перейти в режим водителя',
@@ -242,7 +243,7 @@ class DriverProfileScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
-                    icon: Icons.account_circle_rounded,
+                    iconKind: FigmaIconKind.profile,
                     title: 'Личные данные',
                     subtitle: 'Имя, фото',
                     onTap: onPersonalDataTap ??
@@ -259,7 +260,7 @@ class DriverProfileScreen extends ConsumerWidget {
                   const SizedBox(height: 10),
                   if (isDriverMode) ...[
                     _ProfileMenuTile(
-                      icon: Icons.directions_car_rounded,
+                      iconKind: FigmaIconKind.car,
                       title: 'Транспортные средства',
                       subtitle: 'Информация о ТС пользователя',
                       onTap: () {
@@ -273,7 +274,7 @@ class DriverProfileScreen extends ConsumerWidget {
                     const SizedBox(height: 10),
                   ],
                   _ProfileMenuTile(
-                    icon: Icons.map_rounded,
+                    iconKind: FigmaIconKind.map,
                     title: 'Сохраненные маршруты',
                     subtitle: 'Избранные адреса и поездки',
                     onTap: () {
@@ -286,7 +287,7 @@ class DriverProfileScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
-                    icon: Icons.assignment_rounded,
+                    iconKind: FigmaIconKind.clipboard,
                     title: 'История заказов',
                     subtitle: 'Прошлые поездки и детали',
                     onTap: () {
@@ -299,7 +300,7 @@ class DriverProfileScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
-                    icon: Icons.error_rounded,
+                    iconKind: FigmaIconKind.alertCircle,
                     title: 'Жалобы',
                     subtitle: 'Список жалоб',
                     onTap: () {
@@ -312,7 +313,7 @@ class DriverProfileScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
-                    icon: Icons.notifications_rounded,
+                    iconKind: FigmaIconKind.bell,
                     title: 'Уведомления',
                     subtitle: 'Push-уведомления',
                     badgeCount: unreadNotificationsCount,
@@ -326,7 +327,7 @@ class DriverProfileScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
-                    icon: Icons.account_balance_wallet_rounded,
+                    iconKind: FigmaIconKind.wallet,
                     title: 'Способ оплаты',
                     subtitle: 'Карты и способы оплаты',
                     onTap: () {
@@ -339,7 +340,7 @@ class DriverProfileScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
-                    icon: Icons.help_center_rounded,
+                    iconKind: FigmaIconKind.smartphone,
                     title: 'Частые вопросы',
                     onTap: () {
                       Navigator.of(context).push(
@@ -351,7 +352,7 @@ class DriverProfileScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
-                    icon: Icons.info_rounded,
+                    iconKind: FigmaIconKind.smartphone,
                     title: 'О приложении',
                     subtitle: 'Версия, информация',
                     onTap: () {
@@ -420,14 +421,14 @@ class DriverProfileScreen extends ConsumerWidget {
 }
 
 class _ProfileMenuTile extends StatelessWidget {
-  final IconData icon;
+  final FigmaIconKind iconKind;
   final String title;
   final String? subtitle;
   final int badgeCount;
   final VoidCallback onTap;
 
   const _ProfileMenuTile({
-    required this.icon,
+    required this.iconKind,
     required this.title,
     this.subtitle,
     this.badgeCount = 0,
@@ -447,7 +448,7 @@ class _ProfileMenuTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
-              // Circular grey icon container (48x48)
+              // Circular grey icon container (48x48) matching Figma
               Container(
                 width: 48,
                 height: 48,
@@ -456,10 +457,10 @@ class _ProfileMenuTile extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
-                child: Icon(
-                  icon,
+                child: FigmaIcon(
+                  kind: iconKind,
                   size: 24,
-                  color: const Color(0xFF7B7C82),
+                  color: const Color(0xFF757575),
                 ),
               ),
               const SizedBox(width: 8),
