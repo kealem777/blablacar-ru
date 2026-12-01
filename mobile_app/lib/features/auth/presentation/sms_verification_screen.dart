@@ -24,6 +24,8 @@ class SmsVerificationScreen extends StatefulWidget {
 }
 
 class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
+  static const String _hardcodedTestCode = '111111';
+
   final List<TextEditingController> _controllers =
       List.generate(6, (_) => TextEditingController());
   final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
@@ -32,10 +34,22 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
   Timer? _timer;
   bool _hasError = false;
 
+  void _onFocusChange() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    for (final f in _focusNodes) {
+      f.addListener(_onFocusChange);
+    }
     _startTimer();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _focusNodes[0].requestFocus();
+      }
+    });
   }
 
   void _startTimer() {
@@ -61,6 +75,7 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
       c.dispose();
     }
     for (var f in _focusNodes) {
+      f.removeListener(_onFocusChange);
       f.dispose();
     }
     super.dispose();
@@ -73,7 +88,7 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
   void _onVerify() {
     if (!_isCodeComplete) return;
 
-    if (_currentCode != '111111') {
+    if (_currentCode != _hardcodedTestCode) {
       setState(() {
         _hasError = true;
       });
@@ -372,6 +387,21 @@ class _SmsVerificationScreenState extends State<SmsVerificationScreen> {
                             ),
                           ),
                         ],
+                      ),
+
+                      // Test mode hint (no external SMS service)
+                      const SizedBox(height: 12),
+                      GestureDetector(
+                        onTap: _quickFillTestCode,
+                        child: const Text(
+                          'Тестовый режим: код 111111',
+                          style: TextStyle(
+                            color: Color(0xFF1EB74D),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            height: 1.38,
+                          ),
+                        ),
                       ),
 
                       // Error Alert Pill & Message matching Figma

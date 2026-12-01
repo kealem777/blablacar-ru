@@ -13,7 +13,8 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _phoneController =
+      TextEditingController(text: '+7 999 123-45-67');
   final FocusNode _phoneFocusNode = FocusNode();
   bool _isFocused = false;
 
@@ -51,7 +52,7 @@ class _LoginScreenState extends State<LoginScreen> {
         builder: (context) => SmsVerificationScreen(
           phoneNumber: formatted,
           selectedCity: 'Москва',
-          role: UserTripRole.passenger,
+          role: UserTripRole.driver,
           isLoginFlow: true,
         ),
       ),
