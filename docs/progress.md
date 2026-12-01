@@ -77,3 +77,10 @@
   - [x] Static analysis (`flutter analyze lib` — 0 issues).
 - [ ] Test build (Windows/web + APK generation).
 - [ ] Prepare archive and delivery bundle instructions.
+
+## 2026-12-01 — Шаг 3 завершён
+- [x] Backend задеплоен: https://blablacar-ru.vercel.app/api/v1 (health: db connected)
+- [x] DATABASE_URL = Supabase Transaction pooler aws-1-eu-central-1.pooler.supabase.com:6543 (значение только в Vercel)
+- [x] Проверено вживую: /health, /trips, /auth/send-code, /auth/verify-code (111111), /users/me, /bookings, /bookings/:id/pay
+- [ ] Шаг 4: подключить Flutter mobile_app к живому API
+
