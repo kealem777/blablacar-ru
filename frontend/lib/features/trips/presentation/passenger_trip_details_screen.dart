@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/booking_model.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/widgets/app_media.dart';
 import '../../../core/widgets/mapbox_route_map.dart';
 import '../../chat/presentation/chat_conversation_screen.dart';
+import '../../profile/presentation/public_user_profile_screen.dart';
 import 'passenger_account_blocked_screen.dart';
 import 'passenger_booking_success_screen.dart';
 import 'passenger_trips_screen.dart';
@@ -581,30 +583,30 @@ class _PassengerTripDetailsScreenState
           GestureDetector(
             onTap: widget.onDriverProfileTap ??
                 () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Профиль водителя ${trip.driverName}'),
-                      backgroundColor: const Color(0xFF1EB74D),
-                      duration: const Duration(seconds: 2),
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => PublicUserProfileScreen(
+                        userId: trip.driverId,
+                        fallbackName: trip.driverName,
+                        fallbackRating: trip.driverRating,
+                        fallbackReviewsCount: trip.driverReviewsCount,
+                        fallbackAvatarUrl: trip.driverAvatarUrl,
+                        fallbackCarModel: trip.vehicleName,
+                        fallbackCarPlate: trip.vehiclePlate,
+                        isDriver: true,
+                        isBus: trip.isBus,
+                        routeSummary: '${trip.startPoint} → ${trip.endPoint}',
+                      ),
                     ),
                   );
                 },
             behavior: HitTestBehavior.opaque,
             child: Row(
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFE4E5E6),
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: const Icon(
-                    Icons.person,
-                    size: 22,
-                    color: Color(0xFF61636B),
-                  ),
+                AppUserAvatar(
+                  name: trip.driverName,
+                  size: 44,
+                  avatarUrl: trip.driverAvatarUrl,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -696,48 +698,11 @@ class _PassengerTripDetailsScreenState
           const SizedBox(height: 14),
 
           // Vehicle Photo
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              width: double.infinity,
-              height: 150,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF1E222B),
-                    Color(0xFF394252),
-                    Color(0xFF202632),
-                  ],
-                ),
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(
-                    trip.isBus
-                        ? Icons.directions_bus_rounded
-                        : Icons.directions_car_rounded,
-                    size: 72,
-                    color: Colors.white.withValues(alpha: 0.25),
-                  ),
-                  Positioned(
-                    bottom: 10,
-                    left: 12,
-                    child: Text(
-                      trip.vehicleName,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 13,
-                        fontFamily: 'Gilroy',
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          AppVehiclePhoto(
+            height: 165,
+            borderRadius: const BorderRadius.all(Radius.circular(10)),
+            modelName: trip.vehicleName,
+            isBus: trip.isBus,
           ),
 
           const SizedBox(height: 12),

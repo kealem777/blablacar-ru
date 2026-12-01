@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:blablacar_ru/core/models/booking_model.dart';
 import 'package:blablacar_ru/core/models/trip_model.dart';
 import 'package:blablacar_ru/core/providers/app_providers.dart';
+import 'package:blablacar_ru/core/widgets/app_media.dart';
 import 'package:blablacar_ru/core/widgets/mapbox_route_map.dart';
+import 'package:blablacar_ru/features/profile/presentation/public_user_profile_screen.dart';
 import 'package:blablacar_ru/features/trips/domain/trip_creation_draft.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_booking_request_screen.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_create_trip_step2_screen.dart';
@@ -1569,18 +1571,10 @@ class _DriverTripDetailsScreenState
           borderRadius: BorderRadius.circular(8),
           child: Row(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFE4E5E6),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.person,
-                  size: 22,
-                  color: Color(0xFF61636B),
-                ),
+              AppUserAvatar(
+                name: b.passengerName,
+                size: 38,
+                avatarUrl: b.passengerAvatarUrl,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1906,6 +1900,12 @@ class _DriverTripDetailsScreenState
 
   // MARK: - Card 3: Driver & Vehicle Card
   Widget _buildDriverCard() {
+    final driver = widget.tripItem?.driver;
+    final driverName = driver?.fullName ?? 'Виктор Орлов';
+    final isBus = widget.draft.vehicleType == TripVehicleType.bus;
+    final vehicleModel = driver?.carModel ??
+        (isBus ? 'Solaris StarLiner' : 'Toyota Camry');
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -1917,110 +1917,103 @@ class _DriverTripDetailsScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Driver profile row
-          Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFE4E5E6),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.person,
-                  size: 22,
-                  color: Color(0xFF61636B),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Виктор О.',
-                      style: TextStyle(
-                        color: Color(0xFF0C0C0C),
-                        fontSize: 15,
-                        fontFamily: 'Gilroy',
-                        fontWeight: FontWeight.w600,
-                        height: 1.33,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.star_rounded,
-                          size: 16,
-                          color: Color(0xFFFFB800),
-                        ),
-                        const SizedBox(width: 4),
-                        const Text(
-                          '4.5',
-                          style: TextStyle(
-                            color: Color(0xFF61636B),
-                            fontSize: 15,
-                            fontFamily: 'Gilroy',
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                        _buildSmallDot(),
-                        const Text(
-                          '127 поездок',
-                          style: TextStyle(
-                            color: Color(0xFF61636B),
-                            fontSize: 15,
-                            fontFamily: 'Gilroy',
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  border: Border.all(
-                    color: const Color(0xFFE4E5E6),
-                    width: 1,
+          GestureDetector(
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => PublicUserProfileScreen(
+                    userId: driver?.id,
+                    fallbackName: driverName,
+                    fallbackRating: driver?.ratingAvg ?? 5.0,
+                    fallbackReviewsCount: driver?.reviewsCount ?? 0,
+                    fallbackAvatarUrl: driver?.avatarUrl,
+                    fallbackCarModel: vehicleModel,
+                    fallbackCarPlate: driver?.carPlate ?? '7777 АА-7',
+                    isDriver: true,
+                    isBus: isBus,
                   ),
-                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: Color(0xFF0C0C0C),
+              );
+            },
+            behavior: HitTestBehavior.opaque,
+            child: Row(
+              children: [
+                AppUserAvatar(
+                  name: driverName,
+                  size: 40,
+                  avatarUrl: driver?.avatarUrl,
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        driverName,
+                        style: const TextStyle(
+                          color: Color(0xFF0C0C0C),
+                          fontSize: 15,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w600,
+                          height: 1.33,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.star_rounded,
+                            size: 16,
+                            color: Color(0xFFFFB800),
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              driver == null || driver.reviewsCount == 0
+                                  ? (driver?.ratingDisplay ??
+                                      '5 звезд, нет отзывов')
+                                  : driver.ratingAvg.toStringAsFixed(1),
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF61636B),
+                                fontSize: 14,
+                                fontFamily: 'Gilroy',
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: const Color(0xFFE4E5E6),
+                      width: 1,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: Color(0xFF0C0C0C),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
 
           // Vehicle photo
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              width: double.infinity,
-              height: 150,
-              color: const Color(0xFFF1F2F3),
-              child: Image.asset(
-                widget.draft.vehicleType == TripVehicleType.bus
-                    ? 'assets/images/bus_gazelle_green.png'
-                    : 'assets/images/car_largus_green.png',
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Center(
-                  child: Icon(
-                    Icons.directions_bus_rounded,
-                    size: 56,
-                    color: Color(0xFF95969C),
-                  ),
-                ),
-              ),
-            ),
+          AppVehiclePhoto(
+            height: 165,
+            borderRadius: const BorderRadius.all(Radius.circular(10)),
+            modelName: vehicleModel,
+            isBus: isBus,
           ),
           const SizedBox(height: 12),
 

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/booking_model.dart';
@@ -244,3 +246,16 @@ final driverTripBookingsProvider =
         (ref, tripId) async {
   return ref.watch(tripsRepositoryProvider).getTripBookingsForDriver(tripId);
 });
+
+/// Хранение выбранного/снятого фото профиля в текущей сессии (Android/iOS/Web).
+class LocalAvatarBytesNotifier extends Notifier<Uint8List?> {
+  @override
+  Uint8List? build() => null;
+
+  void setBytes(Uint8List? bytes) => state = bytes;
+}
+
+final localAvatarBytesProvider =
+    NotifierProvider<LocalAvatarBytesNotifier, Uint8List?>(
+  LocalAvatarBytesNotifier.new,
+);

@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/app_providers.dart';
+import '../../../core/widgets/app_media.dart';
 import 'driver_add_vehicle_screen.dart';
 import 'driver_vehicle_details_screen.dart';
 
@@ -275,20 +278,22 @@ class _DriverVehiclesScreenState extends ConsumerState<DriverVehiclesScreen> {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   // Vehicle thumbnail (42x42, radius 8)
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF3F3F3),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      v.seatsCount > 8
-                          ? Icons.directions_bus_rounded
-                          : Icons.directions_car_rounded,
-                      size: 24,
-                      color: const Color(0xFF61636B),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: SizedBox(
+                      width: 42,
+                      height: 42,
+                      child: v.photoBytes != null
+                          ? Image.memory(v.photoBytes!, fit: BoxFit.cover)
+                          : Image.asset(
+                              resolveVehicleAsset(
+                                modelName: v.modelName,
+                                isBus: v.seatsCount > 8,
+                              ),
+                              fit: v.seatsCount > 8
+                                  ? BoxFit.contain
+                                  : BoxFit.cover,
+                            ),
                     ),
                   ),
                   const SizedBox(width: 13),
@@ -394,6 +399,8 @@ class DriverVehicleItem {
   final int seatsCount;
   final String vehicleType;
   final bool isVerified;
+  final Uint8List? photoBytes;
+  final Uint8List? stsBytes;
 
   const DriverVehicleItem({
     required this.modelName,
@@ -401,6 +408,8 @@ class DriverVehicleItem {
     this.seatsCount = 4,
     this.vehicleType = 'Легковой',
     this.isVerified = true,
+    this.photoBytes,
+    this.stsBytes,
   });
 }
 

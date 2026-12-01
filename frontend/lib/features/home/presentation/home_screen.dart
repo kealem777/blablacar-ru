@@ -184,6 +184,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       rating: effectiveRating.toStringAsFixed(1).replaceAll('.', ','),
                       reviewsCount: effectiveReviewsCount,
                       tripsCount: effectiveTripsCount,
+                      avatarUrl: authUser?.avatarUrl,
                       isDriverMode: true,
                       onSwitchRole: _openRoleSwitcher,
                       onPersonalDataTap: () => _openPersonalData(

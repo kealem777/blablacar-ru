@@ -90,3 +90,9 @@
 - [x] `flutter analyze lib` — 0 issues
 - [x] Собран `release/app-release.apk` (55.18 МБ) и чистый архив исходников `release/blablacar_ru_source.zip` (2.04 МБ)
 
+
+## 2026-12-01 — v1.0.1 (Фото из Figma, камера/СТС, экраны профиля, Web PWA)
+- [x] Добавлены аутентичные фото из `design figma` (`avatar_anastasia.png`, `avatar_viktor.png`, `avatar_alexey.png`, `vehicle_camry.png`) и виджеты `AppUserAvatar` / `AppVehiclePhoto` + `PublicUserProfileScreen`
+- [x] Подключена реальная камера и галерея (`image_picker`) для добавления авто, документа СТС и аватара профиля
+- [x] Реализованы все 7 разделов профиля (`profile_sub_screens.dart`: Сохранённые маршруты, История заказов, Жалобы, Уведомления, Способ оплаты, Частые вопросы, О приложении + Соглашение)
+- [x] Собран Flutter Web PWA (`backend/public/`) с русским `manifest.json`, PWA-иконками и настройкой Vercel rewrites (`/api/(.*)`)

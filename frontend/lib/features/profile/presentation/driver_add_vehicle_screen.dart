@@ -1,5 +1,9 @@
-import 'package:flutter/material.dart';
+import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../../core/widgets/app_media.dart';
 import 'driver_vehicles_screen.dart';
 
 /// Screen: "Добавление нового ТС" (Add / Edit Vehicle)
@@ -61,8 +65,36 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
   String? _selectedType; // 'Легковой' or 'Автобус'
   bool _photoAdded = false;
   bool _stsAdded = false;
+  Uint8List? _photoBytes;
+  Uint8List? _stsBytes;
+  final ImagePicker _picker = ImagePicker();
   final TextEditingController _capacityController = TextEditingController();
   final FocusNode _capacityFocus = FocusNode();
+
+  Future<void> _pickVehiclePhoto(ImageSource source) async {
+    try {
+      final file = await _picker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        imageQuality: 85,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _photoBytes = bytes;
+        _photoAdded = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось открыть камеру/файлы: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -80,6 +112,8 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
       _selectedModel = parts.length > 1 ? parts.sublist(1).join(' ') : null;
       _selectedType = v.vehicleType;
       _capacityController.text = '${v.seatsCount}';
+      _photoBytes = v.photoBytes;
+      _stsBytes = v.stsBytes;
       _photoAdded = true;
       _stsAdded = true;
     }
@@ -544,7 +578,7 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
                         label: 'Камера',
                         onTap: () {
                           Navigator.pop(ctx);
-                          setState(() => _photoAdded = true);
+                          _pickVehiclePhoto(ImageSource.camera);
                         },
                       ),
                     ),
@@ -555,7 +589,7 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
                         label: 'Файлы',
                         onTap: () {
                           Navigator.pop(ctx);
-                          setState(() => _photoAdded = true);
+                          _pickVehiclePhoto(ImageSource.gallery);
                         },
                       ),
                     ),
@@ -618,12 +652,13 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
     if (!_canSubmit) return;
 
     if (!_stsAdded) {
-      final stsUploaded = await Navigator.of(context).push<bool>(
+      final stsBytes = await Navigator.of(context).push<Uint8List?>(
         MaterialPageRoute(
           builder: (_) => const DriverVehicleStsScreen(),
         ),
       );
-      if (!mounted || stsUploaded != true) return;
+      if (!mounted || stsBytes == null) return;
+      _stsBytes = stsBytes;
     }
 
     final isBus = _selectedType == 'Автобус';
@@ -631,10 +666,12 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
     Navigator.of(context).pop(
       DriverVehicleItem(
         modelName: '$_selectedBrand $_selectedModel',
-        plateNumber: widget.initialVehicle?.plateNumber ?? '7841HX-7',
+        plateNumber: widget.initialVehicle?.plateNumber ?? 'А 123 ВС 77',
         seatsCount: parsedSeats ?? (isBus ? 24 : 4),
         vehicleType: _selectedType!,
         isVerified: true,
+        photoBytes: _photoBytes,
+        stsBytes: _stsBytes,
       ),
     );
   }
@@ -817,37 +854,42 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
                           ),
                           const SizedBox(height: 11),
                           if (_photoAdded)
-                            Container(
+                            SizedBox(
                               width: double.infinity,
                               height: 175,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF222429),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
                               child: Stack(
-                                alignment: Alignment.center,
+                                fit: StackFit.expand,
                                 children: [
-                                  const Icon(
-                                    Icons.directions_car_rounded,
-                                    size: 72,
-                                    color: Colors.white30,
+                                  AppVehiclePhoto(
+                                    height: 175,
+                                    borderRadius: BorderRadius.circular(8),
+                                    memoryBytes: _photoBytes,
+                                    modelName: '$_selectedBrand $_selectedModel',
+                                    isBus: _selectedType == 'Автобус',
                                   ),
-                                  GestureDetector(
-                                    onTap: () =>
-                                        setState(() => _photoAdded = false),
-                                    child: Container(
-                                      width: 28,
-                                      height: 28,
-                                      decoration: BoxDecoration(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.65),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: const Icon(
-                                        Icons.close_rounded,
-                                        size: 16,
-                                        color: Color(0xFF0C0C0C),
+                                  Positioned(
+                                    top: 8,
+                                    right: 8,
+                                    child: GestureDetector(
+                                      onTap: () => setState(() {
+                                        _photoAdded = false;
+                                        _photoBytes = null;
+                                      }),
+                                      child: Container(
+                                        width: 28,
+                                        height: 28,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.85),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: const Icon(
+                                          Icons.close_rounded,
+                                          size: 16,
+                                          color: Color(0xFF0C0C0C),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -984,15 +1026,18 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
                           const SizedBox(width: 12),
                           InkWell(
                             onTap: () async {
-                              final uploaded =
-                                  await Navigator.of(context).push<bool>(
+                              final uploaded = await Navigator.of(context)
+                                  .push<Uint8List?>(
                                 MaterialPageRoute(
                                   builder: (_) =>
                                       const DriverVehicleStsScreen(),
                                 ),
                               );
-                              if (uploaded == true && mounted) {
-                                setState(() => _stsAdded = true);
+                              if (uploaded != null && mounted) {
+                                setState(() {
+                                  _stsBytes = uploaded;
+                                  _stsAdded = true;
+                                });
                               }
                             },
                             borderRadius: BorderRadius.circular(8),
@@ -1204,17 +1249,50 @@ class _DriverAddVehicleScreenState extends State<DriverAddVehicleScreen> {
   }
 }
 
-/// Screen: "СТС" (Intro + Camera Capture flow for vehicle registration document)
-/// Returns `true` when photo is captured/selected.
+/// Screen: "СТС" (Camera / Gallery capture flow for vehicle registration document)
+/// Returns [Uint8List] image bytes when a document photo is captured/selected.
 class DriverVehicleStsScreen extends StatefulWidget {
-  const DriverVehicleStsScreen({super.key});
+  const DriverVehicleStsScreen({super.key, this.initialBytes});
+
+  final Uint8List? initialBytes;
 
   @override
   State<DriverVehicleStsScreen> createState() => _DriverVehicleStsScreenState();
 }
 
 class _DriverVehicleStsScreenState extends State<DriverVehicleStsScreen> {
-  bool _inCameraMode = false;
+  final ImagePicker _picker = ImagePicker();
+  late Uint8List? _stsBytes = widget.initialBytes;
+  bool _isPicking = false;
+
+  Future<void> _pickSts(ImageSource source) async {
+    if (_isPicking) return;
+    setState(() => _isPicking = true);
+    try {
+      final XFile? file = await _picker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (!mounted) return;
+      if (file != null) {
+        final bytes = await file.readAsBytes();
+        if (!mounted) return;
+        setState(() => _stsBytes = bytes);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось открыть камеру или галерею: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isPicking = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1239,13 +1317,7 @@ class _DriverVehicleStsScreenState extends State<DriverVehicleStsScreen> {
               child: Row(
                 children: [
                   GestureDetector(
-                    onTap: () {
-                      if (_inCameraMode) {
-                        setState(() => _inCameraMode = false);
-                      } else {
-                        Navigator.of(context).pop(false);
-                      }
-                    },
+                    onTap: () => Navigator.of(context).pop<Uint8List?>(null),
                     child: Container(
                       width: 40,
                       height: 40,
@@ -1278,8 +1350,7 @@ class _DriverVehicleStsScreenState extends State<DriverVehicleStsScreen> {
               ),
             ),
 
-            if (!_inCameraMode) ...[
-              // Intro step
+            if (_stsBytes == null) ...[
               const Expanded(
                 child: Center(
                   child: Padding(
@@ -1287,6 +1358,12 @@ class _DriverVehicleStsScreenState extends State<DriverVehicleStsScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        Icon(
+                          Icons.badge_outlined,
+                          size: 56,
+                          color: Color(0xFF1EB74D),
+                        ),
+                        SizedBox(height: 12),
                         Text(
                           'СТС (свидетельство о регистрации)',
                           textAlign: TextAlign.center,
@@ -1300,7 +1377,7 @@ class _DriverVehicleStsScreenState extends State<DriverVehicleStsScreen> {
                         ),
                         SizedBox(height: 4),
                         Text(
-                          'Загрузите фото документа автомобиля',
+                          'Сфотографируйте СТС или выберите готовое фото из галереи',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Color(0x7F0C0C0C),
@@ -1323,40 +1400,76 @@ class _DriverVehicleStsScreenState extends State<DriverVehicleStsScreen> {
                     top: BorderSide(color: Color(0xFFE4E5E6), width: 1),
                   ),
                 ),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    onPressed: () => setState(() => _inCameraMode = true),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1EB74D),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton.icon(
+                        onPressed:
+                            _isPicking ? null : () => _pickSts(ImageSource.camera),
+                        icon: const Icon(Icons.camera_alt_rounded, size: 20),
+                        label: Text(
+                          _isPicking ? 'Открываем камеру...' : 'Сделать фото',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w600,
+                            height: 1.33,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1EB74D),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
                       ),
                     ),
-                    child: const Text(
-                      'Сделать фото',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontFamily: 'Gilroy',
-                        fontWeight: FontWeight.w600,
-                        height: 1.33,
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: OutlinedButton.icon(
+                        onPressed:
+                            _isPicking ? null : () => _pickSts(ImageSource.gallery),
+                        icon: const Icon(
+                          Icons.photo_library_rounded,
+                          size: 20,
+                          color: Color(0xFF0C0C0C),
+                        ),
+                        label: const Text(
+                          'Выбрать из галереи',
+                          style: TextStyle(
+                            color: Color(0xFF0C0C0C),
+                            fontSize: 15,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: Color(0xFFE4E5E6)),
+                          backgroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ] else ...[
-              // Camera capture step
               const SizedBox(height: 12),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
-                  'Поместите СТС в область камеры',
+                  'Проверьте фото документа СТС',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Color(0x7F0C0C0C),
@@ -1371,89 +1484,103 @@ class _DriverVehicleStsScreenState extends State<DriverVehicleStsScreen> {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: double.infinity,
                       color: const Color(0xFF222429),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.white, width: 4),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.document_scanner_rounded,
-                          size: 56,
-                          color: Colors.white54,
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          'Область сканирования СТС',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 14,
-                            fontFamily: 'Gilroy',
-                          ),
-                        ),
-                      ],
+                      child: Image.memory(
+                        _stsBytes!,
+                        fit: BoxFit.contain,
+                      ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Container(
                 width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
                 decoration: const BoxDecoration(
                   color: Color(0xFFF1F2F3),
                   border: Border(
                     top: BorderSide(color: Color(0xFFE4E5E6), width: 1),
                   ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Gallery picker button
-                    GestureDetector(
-                      onTap: () => Navigator.of(context).pop(true),
-                      child: Container(
-                        width: 46,
-                        height: 46,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFF7F7F8),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.photo_library_rounded,
-                          size: 24,
-                          color: Color(0xFF0C0C0C),
-                        ),
-                      ),
-                    ),
-                    // Shutter button
-                    GestureDetector(
-                      onTap: () => Navigator.of(context).pop(true),
-                      child: Container(
-                        width: 66,
-                        height: 66,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF7F7F8),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: const Color(0xFF1EB74D),
-                            width: 3,
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: () =>
+                            Navigator.of(context).pop<Uint8List?>(_stsBytes),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1EB74D),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        child: const Icon(
-                          Icons.camera_alt_rounded,
-                          size: 32,
-                          color: Color(0xFF1EB74D),
+                        child: const Text(
+                          'Использовать это фото',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 46),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _isPicking
+                                ? null
+                                : () => _pickSts(ImageSource.camera),
+                            icon: const Icon(Icons.camera_alt_rounded,
+                                size: 18, color: Color(0xFF0C0C0C)),
+                            label: const Text(
+                              'Переснять',
+                              style: TextStyle(color: Color(0xFF0C0C0C)),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              side: const BorderSide(color: Color(0xFFE4E5E6)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _isPicking
+                                ? null
+                                : () => _pickSts(ImageSource.gallery),
+                            icon: const Icon(Icons.photo_library_rounded,
+                                size: 18, color: Color(0xFF0C0C0C)),
+                            label: const Text(
+                              'Галерея',
+                              style: TextStyle(color: Color(0xFF0C0C0C)),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              side: const BorderSide(color: Color(0xFFE4E5E6)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),

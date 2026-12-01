@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:blablacar_ru/core/providers/app_providers.dart';
+import 'package:blablacar_ru/core/widgets/app_media.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:blablacar_ru/features/auth/presentation/profile_loading_screen.dart';
 
-class ProfileSetupScreen extends StatefulWidget {
+class ProfileSetupScreen extends ConsumerStatefulWidget {
   final String phoneNumber;
   final String selectedCity;
   final UserTripRole role;
@@ -16,14 +20,39 @@ class ProfileSetupScreen extends StatefulWidget {
   });
 
   @override
-  State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
+  ConsumerState<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
 }
 
-class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
+class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   final TextEditingController _nameController = TextEditingController();
   final FocusNode _nameFocusNode = FocusNode();
+  final ImagePicker _picker = ImagePicker();
   bool _isFocused = false;
-  String? _selectedPhotoUrl;
+  Uint8List? _selectedPhotoBytes;
+
+  Future<void> _pickAvatar(ImageSource source) async {
+    try {
+      final XFile? file = await _picker.pickImage(
+        source: source,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 85,
+      );
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() => _selectedPhotoBytes = bytes);
+      ref.read(localAvatarBytesProvider.notifier).setBytes(bytes);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось выбрать фото: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -98,14 +127,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       child: InkWell(
                         onTap: () {
                           Navigator.pop(ctx);
-                          setState(() {
-                            // Sample photo matching Figma mockup (Anastasia)
-                            _selectedPhotoUrl =
-                                'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&fit=crop&crop=faces';
-                            if (_nameController.text.isEmpty) {
-                              _nameController.text = 'Анастасия';
-                            }
-                          });
+                          _pickAvatar(ImageSource.camera);
                         },
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
@@ -155,14 +177,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       child: InkWell(
                         onTap: () {
                           Navigator.pop(ctx);
-                          setState(() {
-                            // Sample photo matching Figma mockup (Anastasia)
-                            _selectedPhotoUrl =
-                                'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&fit=crop&crop=faces';
-                            if (_nameController.text.isEmpty) {
-                              _nameController.text = 'Анастасия';
-                            }
-                          });
+                          _pickAvatar(ImageSource.gallery);
                         },
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
@@ -220,6 +235,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     if (!_canProceed) return;
 
     final name = _nameController.text.trim();
+    if (_selectedPhotoBytes != null) {
+      ref.read(localAvatarBytesProvider.notifier).setBytes(_selectedPhotoBytes);
+    }
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
@@ -228,7 +246,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           phoneNumber: widget.phoneNumber,
           selectedCity: widget.selectedCity,
           role: widget.role,
-          avatarUrl: _selectedPhotoUrl,
+          avatarUrl: null,
         ),
       ),
     );
@@ -328,30 +346,28 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                             height: 96,
                             child: Stack(
                               children: [
-                                Container(
-                                  width: 96,
-                                  height: 96,
-                                  clipBehavior: Clip.antiAlias,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF3F3F3),
-                                    shape: BoxShape.circle,
-                                    image: _selectedPhotoUrl != null
-                                        ? DecorationImage(
-                                            image: NetworkImage(_selectedPhotoUrl!),
-                                            fit: BoxFit.cover,
-                                          )
-                                        : null,
-                                  ),
-                                  child: _selectedPhotoUrl == null
-                                      ? const Center(
+                                _selectedPhotoBytes != null
+                                    ? AppUserAvatar(
+                                        size: 96,
+                                        name: _nameController.text.trim(),
+                                        memoryBytes: _selectedPhotoBytes,
+                                      )
+                                    : Container(
+                                        width: 96,
+                                        height: 96,
+                                        clipBehavior: Clip.antiAlias,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFFF3F3F3),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Center(
                                           child: Icon(
                                             Icons.person_rounded,
                                             size: 54,
                                             color: Color(0xFF8E8E93),
                                           ),
-                                        )
-                                      : null,
-                                ),
+                                        ),
+                                      ),
                                 Positioned(
                                   right: 0,
                                   bottom: 0,

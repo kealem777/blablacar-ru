@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:blablacar_ru/core/widgets/app_media.dart';
 
 import 'driver_passenger_profile_screen.dart';
 
@@ -660,18 +661,9 @@ class _DriverBookingRequestScreenState
             borderRadius: BorderRadius.circular(8),
             child: Row(
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFE4E5E6),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.person,
-                    size: 22,
-                    color: Color(0xFF61636B),
-                  ),
+                AppUserAvatar(
+                  name: widget.passengerName,
+                  size: 38,
                 ),
                 const SizedBox(width: 12),
                 Expanded(

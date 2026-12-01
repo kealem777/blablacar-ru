@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/app_media.dart';
 import 'driver_add_vehicle_screen.dart';
 import 'driver_vehicles_screen.dart';
 
@@ -95,21 +96,12 @@ class DriverVehicleDetailsScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // Vehicle photo (height 150, radius 8)
-                          Container(
-                            width: double.infinity,
+                          AppVehiclePhoto(
                             height: 150,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF3F3F3),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            alignment: Alignment.center,
-                            child: Icon(
-                              vehicle.seatsCount > 8
-                                  ? Icons.directions_bus_rounded
-                                  : Icons.directions_car_rounded,
-                              size: 64,
-                              color: const Color(0xFF95969C),
-                            ),
+                            borderRadius: BorderRadius.circular(8),
+                            memoryBytes: vehicle.photoBytes,
+                            modelName: vehicle.modelName,
+                            isBus: vehicle.seatsCount > 8,
                           ),
                           const SizedBox(height: 12),
 

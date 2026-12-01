@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/review_model.dart';
+import '../../../core/providers/app_providers.dart';
+import '../../../core/widgets/app_media.dart';
 import 'driver_vehicles_screen.dart';
 import 'passenger_profile_screen.dart';
 import 'profile_personal_data_screen.dart';
+import 'profile_sub_screens.dart';
 
 /// Screen: "Мой профиль" (Driver / Passenger Profile Hub)
-class DriverProfileScreen extends StatelessWidget {
+class DriverProfileScreen extends ConsumerWidget {
   final String userName;
   final String rating;
   final int reviewsCount;
   final int tripsCount;
   final int unreadNotificationsCount;
+  final String? avatarUrl;
   final bool isDriverMode;
   final VoidCallback? onSwitchRole;
   final VoidCallback? onPersonalDataTap;
@@ -24,6 +29,7 @@ class DriverProfileScreen extends StatelessWidget {
     this.reviewsCount = 0,
     this.tripsCount = 120,
     this.unreadNotificationsCount = 1,
+    this.avatarUrl,
     this.isDriverMode = true,
     this.onSwitchRole,
     this.onPersonalDataTap,
@@ -58,7 +64,8 @@ class DriverProfileScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final localAvatarBytes = ref.watch(localAvatarBytesProvider);
     return Container(
       color: const Color(0xFFF1F2F3),
       child: Column(
@@ -97,23 +104,11 @@ class DriverProfileScreen extends StatelessWidget {
               child: Column(
                 children: [
                   // Avatar (96x96)
-                  Container(
-                    width: 96,
-                    height: 96,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFE8F8ED),
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      userName.isNotEmpty ? userName[0].toUpperCase() : 'А',
-                      style: const TextStyle(
-                        color: Color(0xFF1EB74D),
-                        fontSize: 36,
-                        fontFamily: 'Gilroy',
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                  AppUserAvatar(
+                    name: userName,
+                    size: 96,
+                    avatarUrl: avatarUrl,
+                    memoryBytes: localAvatarBytes,
                   ),
                   const SizedBox(height: 8),
 
@@ -237,22 +232,39 @@ class DriverProfileScreen extends StatelessWidget {
                     icon: Icons.map_rounded,
                     title: 'Сохраненные маршруты',
                     subtitle: 'Избранные адреса и поездки',
-                    onTap: () =>
-                        _showComingSoon(context, 'Сохраненные маршруты'),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const SavedRoutesScreen(),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
                     icon: Icons.assignment_rounded,
                     title: 'История заказов',
                     subtitle: 'Прошлые поездки и детали',
-                    onTap: () => _showComingSoon(context, 'История заказов'),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const OrderHistoryScreen(),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
                     icon: Icons.error_rounded,
                     title: 'Жалобы',
                     subtitle: 'Список жалоб',
-                    onTap: () => _showComingSoon(context, 'Жалобы'),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const ComplaintsScreen(),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
@@ -260,27 +272,51 @@ class DriverProfileScreen extends StatelessWidget {
                     title: 'Уведомления',
                     subtitle: 'Push-уведомления',
                     badgeCount: unreadNotificationsCount,
-                    onTap: () => _showComingSoon(context, 'Уведомления'),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const NotificationsSettingsScreen(),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
                     icon: Icons.account_balance_wallet_rounded,
                     title: 'Способ оплаты',
                     subtitle: 'Карты и способы оплаты',
-                    onTap: () => _showComingSoon(context, 'Способ оплаты'),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const PaymentMethodsScreen(),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
                     icon: Icons.help_center_rounded,
                     title: 'Частые вопросы',
-                    onTap: () => _showComingSoon(context, 'Частые вопросы'),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const FaqScreen(),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
                     icon: Icons.info_rounded,
                     title: 'О приложении',
                     subtitle: 'Версия, информация',
-                    onTap: () => _showComingSoon(context, 'О приложении'),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const AboutAppScreen(),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 16),
 

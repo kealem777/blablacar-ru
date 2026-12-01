@@ -1,11 +1,11 @@
 {
-    "name": "blablacar_ru",
-    "short_name": "blablacar_ru",
+    "name": "Путь — совместные поездки",
+    "short_name": "Путь",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F1F2F3",
+    "theme_color": "#1EB74D",
+    "description": "Совместные междугородние поездки и доставка посылок",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

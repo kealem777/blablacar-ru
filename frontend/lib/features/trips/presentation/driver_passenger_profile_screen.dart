@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:blablacar_ru/core/widgets/app_media.dart';
+import 'package:blablacar_ru/features/chat/presentation/chat_conversation_screen.dart';
 
 /// Screen: "Профиль пассажира" (Passenger Profile viewed by Driver)
 class DriverPassengerProfileScreen extends StatelessWidget {
@@ -151,18 +153,9 @@ class DriverPassengerProfileScreen extends StatelessWidget {
                         // Avatar + Name
                         Row(
                           children: [
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFE4E5E6),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.person,
-                                size: 22,
-                                color: Color(0xFF61636B),
-                              ),
+                            AppUserAvatar(
+                              name: name,
+                              size: 40,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -482,10 +475,16 @@ class DriverPassengerProfileScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   child: InkWell(
                     onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Открытие чата с $name...'),
-                          backgroundColor: const Color(0xFF1EB74D),
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ChatConversationScreen(
+                            peerName: name,
+                            peerRoleLabel: 'Пассажир',
+                            routeSummary: pickupPoint != null &&
+                                    dropoffPoint != null
+                                ? '$pickupPoint → $dropoffPoint'
+                                : '',
+                          ),
                         ),
                       );
                     },

@@ -1,7 +1,12 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:blablacar_ru/core/providers/app_providers.dart';
+import 'package:blablacar_ru/core/widgets/app_media.dart';
 
 /// Screen: "Личные данные" (Edit user name, photo & phone number)
-class ProfilePersonalDataScreen extends StatefulWidget {
+class ProfilePersonalDataScreen extends ConsumerStatefulWidget {
   final String initialName;
   final String initialPhone;
   final String? avatarUrl;
@@ -16,13 +21,16 @@ class ProfilePersonalDataScreen extends StatefulWidget {
   });
 
   @override
-  State<ProfilePersonalDataScreen> createState() =>
+  ConsumerState<ProfilePersonalDataScreen> createState() =>
       _ProfilePersonalDataScreenState();
 }
 
-class _ProfilePersonalDataScreenState extends State<ProfilePersonalDataScreen> {
+class _ProfilePersonalDataScreenState
+    extends ConsumerState<ProfilePersonalDataScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
+  final ImagePicker _picker = ImagePicker();
+  Uint8List? _pickedBytes;
   bool _photoChanged = false;
 
   bool get _hasChanges =>
@@ -51,20 +59,178 @@ class _ProfilePersonalDataScreenState extends State<ProfilePersonalDataScreen> {
     super.dispose();
   }
 
+  Future<void> _pickAvatar(ImageSource source) async {
+    try {
+      final XFile? file = await _picker.pickImage(
+        source: source,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 85,
+      );
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _pickedBytes = bytes;
+        _photoChanged = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось выбрать фото: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    }
+  }
+
   void _onEditAvatarTap() {
-    setState(() => _photoChanged = true);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Выбор фото профиля'),
-        backgroundColor: Color(0xFF1EB74D),
-        duration: Duration(seconds: 2),
-      ),
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Color(0xFFF1F2F3),
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(16),
+              topRight: Radius.circular(16),
+            ),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 43,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFCACBCE),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Загрузка фотографии',
+                  style: TextStyle(
+                    color: Color(0xFF0C0C0C),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    height: 1.29,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _pickAvatar(ImageSource.camera);
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF1EB74D),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.camera_alt_rounded,
+                                  size: 24,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Камера',
+                                style: TextStyle(
+                                  color: Color(0xFF0C0C0C),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: InkWell(
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _pickAvatar(ImageSource.gallery);
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF1EB74D),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.image_rounded,
+                                  size: 24,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Галерея',
+                                style: TextStyle(
+                                  color: Color(0xFF0C0C0C),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
   void _save() {
     final name = _nameController.text.trim();
     final phone = _phoneController.text.trim();
+    if (_pickedBytes != null) {
+      ref.read(localAvatarBytesProvider.notifier).setBytes(_pickedBytes);
+    }
     widget.onSaved?.call(name, phone);
     Navigator.of(context).pop({'name': name, 'phone': phone});
   }
@@ -153,26 +319,14 @@ class _ProfilePersonalDataScreenState extends State<ProfilePersonalDataScreen> {
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: [
-                            Container(
-                              width: 96,
-                              height: 96,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE4E5E6),
-                                shape: BoxShape.circle,
-                                image: widget.avatarUrl != null
-                                    ? DecorationImage(
-                                        image: NetworkImage(widget.avatarUrl!),
-                                        fit: BoxFit.cover,
-                                      )
-                                    : null,
-                              ),
-                              child: widget.avatarUrl == null
-                                  ? const Icon(
-                                      Icons.person_rounded,
-                                      size: 48,
-                                      color: Color(0xFF61636B),
-                                    )
-                                  : null,
+                            AppUserAvatar(
+                              size: 96,
+                              name: _nameController.text.trim().isNotEmpty
+                                  ? _nameController.text.trim()
+                                  : widget.initialName,
+                              avatarUrl: widget.avatarUrl,
+                              memoryBytes:
+                                  _pickedBytes ?? ref.watch(localAvatarBytesProvider),
                             ),
                             Positioned(
                               right: 0,

@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/review_model.dart';
+import '../../../core/providers/app_providers.dart';
+import '../../../core/widgets/app_media.dart';
 import 'profile_personal_data_screen.dart';
 import 'profile_role_selection_screen.dart';
+import 'profile_sub_screens.dart';
 
 /// Tab: "Мой профиль" (Passenger Profile Hub — Spec 10)
-class PassengerProfileScreen extends StatelessWidget {
+class PassengerProfileScreen extends ConsumerWidget {
   final String userName;
   final double rating;
   final int reviewsCount;
@@ -48,7 +52,8 @@ class PassengerProfileScreen extends StatelessWidget {
       );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final localAvatarBytes = ref.watch(localAvatarBytesProvider);
     return Scaffold(
       backgroundColor: const Color(0xFFF1F2F3),
       body: SafeArea(
@@ -86,26 +91,11 @@ class PassengerProfileScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     // Avatar + Name + Rating
-                    Container(
-                      width: 96,
-                      height: 96,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE4E5E6),
-                        shape: BoxShape.circle,
-                        image: avatarUrl != null
-                            ? DecorationImage(
-                                image: NetworkImage(avatarUrl!),
-                                fit: BoxFit.cover,
-                              )
-                            : null,
-                      ),
-                      child: avatarUrl == null
-                          ? const Icon(
-                              Icons.person_rounded,
-                              size: 48,
-                              color: Color(0xFF61636B),
-                            )
-                          : null,
+                    AppUserAvatar(
+                      name: userName,
+                      size: 96,
+                      avatarUrl: avatarUrl,
+                      memoryBytes: localAvatarBytes,
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -222,7 +212,11 @@ class PassengerProfileScreen extends StatelessWidget {
                       title: 'Сохраненные маршруты',
                       subtitle: 'Избранные адреса и поездки',
                       onTap: onSavedRoutesTap ??
-                          () => _showStubSnack(context, 'Сохраненные маршруты'),
+                          () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const SavedRoutesScreen(),
+                                ),
+                              ),
                     ),
                     const SizedBox(height: 10),
                     _buildMenuTile(
@@ -231,7 +225,11 @@ class PassengerProfileScreen extends StatelessWidget {
                       title: 'История заказов',
                       subtitle: 'Прошлые поездки и детали',
                       onTap: onOrderHistoryTap ??
-                          () => _showStubSnack(context, 'История заказов'),
+                          () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const OrderHistoryScreen(),
+                                ),
+                              ),
                     ),
                     const SizedBox(height: 10),
                     _buildMenuTile(
@@ -240,7 +238,11 @@ class PassengerProfileScreen extends StatelessWidget {
                       title: 'Жалобы',
                       subtitle: 'Список жалоб',
                       onTap: onComplaintsTap ??
-                          () => _showStubSnack(context, 'Список жалоб'),
+                          () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const ComplaintsScreen(),
+                                ),
+                              ),
                     ),
                     const SizedBox(height: 10),
                     _buildMenuTile(
@@ -250,7 +252,12 @@ class PassengerProfileScreen extends StatelessWidget {
                       subtitle: 'Push-уведомления',
                       badgeCount: unreadNotificationsCount,
                       onTap: onNotificationsTap ??
-                          () => _showStubSnack(context, 'Настройки уведомлений'),
+                          () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      const NotificationsSettingsScreen(),
+                                ),
+                              ),
                     ),
                     const SizedBox(height: 10),
                     _buildMenuTile(
@@ -259,7 +266,11 @@ class PassengerProfileScreen extends StatelessWidget {
                       title: 'Способ оплаты',
                       subtitle: 'Карты и способы оплаты',
                       onTap: onPaymentMethodsTap ??
-                          () => _showStubSnack(context, 'Способы оплаты'),
+                          () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const PaymentMethodsScreen(),
+                                ),
+                              ),
                     ),
                     const SizedBox(height: 10),
                     _buildMenuTile(
@@ -267,7 +278,11 @@ class PassengerProfileScreen extends StatelessWidget {
                       icon: Icons.smartphone_rounded,
                       title: 'Частые вопросы',
                       onTap: onFaqTap ??
-                          () => _showStubSnack(context, 'Частые вопросы'),
+                          () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const FaqScreen(),
+                                ),
+                              ),
                     ),
                     const SizedBox(height: 10),
                     _buildMenuTile(
@@ -276,7 +291,11 @@ class PassengerProfileScreen extends StatelessWidget {
                       title: 'О приложении',
                       subtitle: 'Версия, информация',
                       onTap: onAboutAppTap ??
-                          () => _showStubSnack(context, 'О приложении'),
+                          () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const AboutAppScreen(),
+                                ),
+                              ),
                     ),
                     const SizedBox(height: 16),
 

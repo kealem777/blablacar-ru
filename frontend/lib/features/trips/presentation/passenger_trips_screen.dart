@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/trip_model.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/widgets/app_media.dart';
 import 'passenger_trip_details_screen.dart';
 
 /// Screen: "Поездки" (Passenger Trip Search — Автомобили / Автобусы)
@@ -433,19 +434,10 @@ class _PassengerTripCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFE4E5E6),
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.person,
-                      size: 22,
-                      color: Color(0xFF61636B),
-                    ),
+                  AppUserAvatar(
+                    name: trip.driverName,
+                    size: 38,
+                    avatarUrl: trip.driverAvatarUrl,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -843,6 +835,7 @@ class PassengerTripOffer {
   final String? id;
   final String? driverId;
   final String driverName;
+  final String? driverAvatarUrl;
   final double driverRating;
   final int driverReviewsCount;
   final String? driverRatingDisplay;
@@ -880,6 +873,7 @@ class PassengerTripOffer {
     this.id,
     this.driverId,
     required this.driverName,
+    this.driverAvatarUrl,
     required this.driverRating,
     this.driverReviewsCount = 0,
     this.driverRatingDisplay,
@@ -920,6 +914,7 @@ class PassengerTripOffer {
       id: item.id,
       driverId: item.driverId,
       driverName: driver?.fullName ?? 'Водитель',
+      driverAvatarUrl: driver?.avatarUrl,
       driverRating: driver?.ratingAvg ?? 5.0,
       driverReviewsCount: driver?.reviewsCount ?? 0,
       driverRatingDisplay: driver?.ratingDisplay ?? '5 звезд, нет отзывов',
