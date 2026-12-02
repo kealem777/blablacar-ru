@@ -350,19 +350,6 @@ class DriverProfileScreen extends ConsumerWidget {
                       );
                     },
                   ),
-                  const SizedBox(height: 10),
-                  _ProfileMenuTile(
-                    iconKind: FigmaIconKind.smartphone,
-                    title: 'О приложении',
-                    subtitle: 'Версия, информация',
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const AboutAppScreen(),
-                        ),
-                      );
-                    },
-                  ),
                   const SizedBox(height: 16),
 
                   // Logout Button

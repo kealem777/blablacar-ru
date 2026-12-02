@@ -175,35 +175,48 @@ class _FigmaIconPainter extends CustomPainter {
   }
 
   void _drawChats(Canvas canvas, double w, double h, Paint paint) {
-    // Back overlapping bubble (top-right)
-    final backBubble = Path()
+    // Front rounded rectangle bubble with centered triangular bottom tail
+    final frontBubble = Path()
       ..addRRect(RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.30, h * 0.12, w * 0.58, h * 0.44),
-        Radius.circular(w * 0.12),
+        Rect.fromLTWH(w * 0.08, h * 0.27, w * 0.68, h * 0.49),
+        Radius.circular(w * 0.17),
       ));
-    final backPaint = Paint()
-      ..color = color.withValues(alpha: 0.72)
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-    canvas.drawPath(backBubble, backPaint);
+    frontBubble.moveTo(w * 0.34, h * 0.74);
+    frontBubble.lineTo(w * 0.42, h * 0.89);
+    frontBubble.lineTo(w * 0.50, h * 0.74);
+    frontBubble.close();
 
-    // Front bubble (bottom-left) with tail + 3 dots cutout
-    final p = Path()..fillType = PathFillType.evenOdd;
-    final front = Path()
+    // Expanded front halo to carve a razor-sharp transparent gap out of back bubble
+    final haloGap = w * 0.065;
+    final frontHalo = Path()
       ..addRRect(RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.10, h * 0.28, w * 0.66, h * 0.48),
-        Radius.circular(w * 0.13),
+        Rect.fromLTWH(
+          w * 0.08 - haloGap,
+          h * 0.27 - haloGap,
+          w * 0.68 + haloGap * 2,
+          h * 0.49 + haloGap * 2,
+        ),
+        Radius.circular(w * 0.17 + haloGap),
       ));
-    front.moveTo(w * 0.26, h * 0.74);
-    front.lineTo(w * 0.22, h * 0.88);
-    front.lineTo(w * 0.40, h * 0.74);
-    front.close();
-    p.addPath(front, Offset.zero);
 
-    for (final dx in [0.27, 0.43, 0.59]) {
-      p.addOval(Rect.fromCircle(center: Offset(w * dx, h * 0.52), radius: w * 0.048));
+    // Back overlapping rounded bubble (top-right)
+    final backRaw = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.25, h * 0.11, w * 0.67, h * 0.49),
+        Radius.circular(w * 0.17),
+      ));
+    final backCropped = Path.combine(PathOperation.difference, backRaw, frontHalo);
+    canvas.drawPath(backCropped, paint);
+
+    // Front bubble with 3 crisp circular dot cutouts
+    final frontCut = Path()..fillType = PathFillType.evenOdd;
+    frontCut.addPath(frontBubble, Offset.zero);
+    for (final dx in [0.26, 0.42, 0.58]) {
+      frontCut.addOval(
+        Rect.fromCircle(center: Offset(w * dx, h * 0.515), radius: w * 0.048),
+      );
     }
-    canvas.drawPath(p, paint);
+    canvas.drawPath(frontCut, paint);
   }
 
   void _drawProfile(Canvas canvas, double w, double h, Paint paint) {
