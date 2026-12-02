@@ -476,9 +476,9 @@ chatsRouter.get('/threads', requireAuth, async (req: AuthenticatedRequest, res: 
          cm.trip_id,
          cm.body AS last_message,
          cm.created_at AS last_message_at,
-         t.from_city,
-         t.to_city,
-         t.departure_time,
+         t.from_settlement,
+         t.to_settlement,
+         t.departure_at,
          CASE WHEN cm.sender_id = $1 THEN cm.recipient_id ELSE cm.sender_id END AS peer_id,
          (
            SELECT COUNT(*)::int
