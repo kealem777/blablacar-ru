@@ -96,7 +96,7 @@ class PassengerOrderItem {
       parcelSize: 'S',
       driverFound: true,
       driverName: 'Виктор О.',
-      driverRating: 4.5,
+      driverRating: 5.0,
     ),
     PassengerOrderItem(
       id: 'ord_3',
@@ -722,7 +722,8 @@ class _PassengerMyOrdersScreenState
         }
         final offer = PassengerTripOffer(
           driverName: order.driverName ?? 'Виктор О.',
-          driverRating: order.driverRating ?? 4.5,
+          driverRating: order.driverRating ?? 5.0,
+          driverRatingDisplay: '5 звезд, нет отзывов',
           driverTripsCount: 127,
           distanceKm: 3.2,
           startPoint: order.startPoint,

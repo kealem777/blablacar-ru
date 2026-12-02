@@ -42,7 +42,7 @@ class DriverBookingRequestScreen extends StatefulWidget {
     this.pricePerSeat = 600,
     this.commission = 50,
     this.passengerName = 'Виктор О.',
-    this.passengerRating = '4.5',
+    this.passengerRating = '5 звезд, нет отзывов',
     this.passengerTripsCount = 120,
     this.requestedSeats = 2,
     this.passengerPhone = '+7 000 000 00 00',

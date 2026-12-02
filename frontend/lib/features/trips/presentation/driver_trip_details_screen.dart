@@ -1910,7 +1910,7 @@ class _DriverTripDetailsScreenState
     final mockPassengers = [
       const _TripPassengerItem(
         name: 'Виктор О.',
-        rating: '4.5',
+        rating: '5 звезд, нет отзывов',
         tripsCount: 120,
         isConfirmed: false,
         statusLabel: 'Подтвердите бронь',
