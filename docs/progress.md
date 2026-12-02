@@ -119,3 +119,8 @@
 - [x] С первого зелёного экрана (`WelcomeScreen`) убраны ссылки «Перейти к каталогу без регистрации» и «Условия использования»
 - [x] Из списков в «Мой профиль» (пассажир и водитель) удалён пункт «О приложении»
 - [x] Перерисована иконка «Чаты» (`Messages / Dialog 2`) в точном соответствии со скриншотом Figma 400%
+
+## 2026-12-02 — v1.0.6 (Supabase 003 миграция + API и экраны профиля/ТС)
+- [x] Применена миграция `backend/db/003_scale_tables.sql` в живую Supabase (`kolizyyiehiqyjgtzrcb`, 12 таблиц с RLS)
+- [x] Созданы REST API маршруты `backend/src/routes/profile_extras.routes.ts` (`/vehicles`, `/saved-routes`, `/complaints`, `/notifications`, `/payment-methods`, `/chats`)
+- [x] Подключены экраны Flutter (`SavedRoutesScreen`, `ComplaintsScreen`, `NotificationsSettingsScreen`, `PaymentMethodsScreen`, `DriverVehiclesScreen`) через `ProfileExtrasRepository` (без передачи полного PAN карты)

@@ -9,6 +9,7 @@ import '../network/api_client.dart';
 import '../network/token_storage.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/orders/data/bookings_repository.dart';
+import '../../features/profile/data/profile_extras_repository.dart';
 import '../../features/profile/data/users_repository.dart';
 import '../../features/trips/data/trips_repository.dart';
 
@@ -42,6 +43,10 @@ final tripsRepositoryProvider = Provider<TripsRepository>((ref) {
 
 final bookingsRepositoryProvider = Provider<BookingsRepository>((ref) {
   return BookingsRepository(ref.watch(apiClientProvider));
+});
+
+final profileExtrasRepositoryProvider = Provider<ProfileExtrasRepository>((ref) {
+  return ProfileExtrasRepository(ref.watch(apiClientProvider));
 });
 
 // ---------------------------------------------------------------------------

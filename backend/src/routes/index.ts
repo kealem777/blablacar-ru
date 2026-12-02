@@ -5,6 +5,14 @@ import usersRoutes from './users.routes';
 import tripsRoutes from './trips.routes';
 import bookingsRoutes from './bookings.routes';
 import reviewsRoutes from './reviews.routes';
+import {
+  chatsRouter,
+  complaintsRouter,
+  notificationsRouter,
+  paymentMethodsRouter,
+  savedRoutesRouter,
+  vehiclesRouter,
+} from './profile_extras.routes';
 
 const router = Router();
 
@@ -41,5 +49,11 @@ router.use('/users', usersRoutes);
 router.use('/trips', tripsRoutes);
 router.use('/bookings', bookingsRoutes);
 router.use('/reviews', reviewsRoutes);
+router.use('/vehicles', vehiclesRouter);
+router.use('/saved-routes', savedRoutesRouter);
+router.use('/complaints', complaintsRouter);
+router.use('/notifications', notificationsRouter);
+router.use('/payment-methods', paymentMethodsRouter);
+router.use('/chats', chatsRouter);
 
 export default router;

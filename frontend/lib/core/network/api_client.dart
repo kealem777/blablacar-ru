@@ -102,6 +102,12 @@ class ApiClient {
   Future<T> patch<T>(String path, {Object? data}) =>
       _send<T>(() => dio.patch<dynamic>(path, data: data));
 
+  Future<T> put<T>(String path, {Object? data}) =>
+      _send<T>(() => dio.put<dynamic>(path, data: data));
+
+  Future<T> delete<T>(String path, {Object? data}) =>
+      _send<T>(() => dio.delete<dynamic>(path, data: data));
+
   static Map<String, dynamic>? _clean(Map<String, dynamic>? q) {
     if (q == null) return null;
     return Map.of(q)..removeWhere((_, v) => v == null || (v is String && v.isEmpty));

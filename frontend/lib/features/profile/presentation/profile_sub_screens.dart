@@ -6,6 +6,7 @@ import '../../../core/models/booking_model.dart';
 import '../../../core/models/trip_model.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../legal/presentation/terms_of_use_screen.dart';
+import '../data/profile_extras_repository.dart';
 
 class _SubScreenHeader extends StatelessWidget {
   final String title;
@@ -67,44 +68,75 @@ class _SubScreenHeader extends StatelessWidget {
 // 1. Сохраненные маршруты
 // ===========================================================================
 
-class _SavedRouteItem {
-  final String id;
-  final String title;
-  final String from;
-  final String to;
-
-  const _SavedRouteItem({
-    required this.id,
-    required this.title,
-    required this.from,
-    required this.to,
-  });
+String _formatRuDate(DateTime? dt) {
+  if (dt == null) return 'Сегодня';
+  final local = dt.toLocal();
+  final now = DateTime.now();
+  if (local.year == now.year && local.month == now.month && local.day == now.day) {
+    return 'Сегодня';
+  }
+  const months = [
+    'янв', 'фев', 'мар', 'апр', 'мая', 'июн',
+    'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
+  ];
+  return '${local.day} ${months[local.month - 1]}';
 }
 
-class SavedRoutesScreen extends StatefulWidget {
+class SavedRoutesScreen extends ConsumerStatefulWidget {
   const SavedRoutesScreen({super.key});
 
   @override
-  State<SavedRoutesScreen> createState() => _SavedRoutesScreenState();
+  ConsumerState<SavedRoutesScreen> createState() => _SavedRoutesScreenState();
 }
 
-class _SavedRoutesScreenState extends State<SavedRoutesScreen> {
-  final List<_SavedRouteItem> _routes = [
-    const _SavedRouteItem(
-      id: '1',
-      title: 'Выходные в Питере',
-      from: 'Москва',
-      to: 'Санкт-Петербург',
-    ),
-    const _SavedRouteItem(
-      id: '2',
-      title: 'Поездка в Казань',
-      from: 'Москва',
-      to: 'Казань',
-    ),
-  ];
+class _SavedRoutesScreenState extends ConsumerState<SavedRoutesScreen> {
+  List<SavedRouteRecord> _routes = [];
+  bool _isLoading = true;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadRoutes());
+  }
+
+  Future<void> _loadRoutes() async {
+    final user = ref.read(authControllerProvider).user;
+    if (user == null) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      final list = await ref.read(profileExtrasRepositoryProvider).listSavedRoutes();
+      if (!mounted) return;
+      setState(() {
+        _routes = list;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось загрузить маршруты: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    }
+  }
 
   void _openAddRouteSheet() {
+    if (ref.read(authControllerProvider).user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Войдите в аккаунт для сохранения'),
+          backgroundColor: Color(0xFFEB4244),
+        ),
+      );
+      return;
+    }
+
     final titleCtrl = TextEditingController();
     final fromCtrl = TextEditingController();
     final toCtrl = TextEditingController();
@@ -114,120 +146,140 @@ class _SavedRoutesScreenState extends State<SavedRoutesScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: Container(
-            decoration: const BoxDecoration(
-              color: Color(0xFFF1F2F3),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-            ),
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 43,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFCACBCE),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Новый маршрут',
-                    style: TextStyle(
-                      color: Color(0xFF0C0C0C),
-                      fontSize: 18,
-                      fontFamily: 'Gilroy',
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildSheetInput(
-                    controller: titleCtrl,
-                    hint: 'Название (например, Дача)',
-                  ),
-                  const SizedBox(height: 10),
-                  _buildSheetInput(
-                    controller: fromCtrl,
-                    hint: 'Откуда (город или адрес)',
-                  ),
-                  const SizedBox(height: 10),
-                  _buildSheetInput(
-                    controller: toCtrl,
-                    hint: 'Куда (город или адрес)',
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        final from = fromCtrl.text.trim();
-                        final to = toCtrl.text.trim();
-                        if (from.isEmpty || to.isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Заполните пункты «Откуда» и «Куда»'),
-                              backgroundColor: Color(0xFFEB4244),
-                            ),
-                          );
-                          return;
-                        }
-                        final title = titleCtrl.text.trim().isNotEmpty
-                            ? titleCtrl.text.trim()
-                            : '$from → $to';
-                        setState(() {
-                          _routes.insert(
-                            0,
-                            _SavedRouteItem(
-                              id: DateTime.now()
-                                  .millisecondsSinceEpoch
-                                  .toString(),
-                              title: title,
-                              from: from,
-                              to: to,
-                            ),
-                          );
-                        });
-                        Navigator.of(ctx).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Маршрут сохранён'),
-                            backgroundColor: Color(0xFF1EB74D),
-                          ),
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1EB74D),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text(
-                        'Сохранить маршрут',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontFamily: 'Gilroy',
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(ctx).viewInsets.bottom,
               ),
-            ),
-          ),
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF1F2F3),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                ),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+                child: SafeArea(
+                  top: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 43,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFCACBCE),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Новый маршрут',
+                        style: TextStyle(
+                          color: Color(0xFF0C0C0C),
+                          fontSize: 18,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _buildSheetInput(
+                        controller: titleCtrl,
+                        hint: 'Название (например, Дача)',
+                      ),
+                      const SizedBox(height: 10),
+                      _buildSheetInput(
+                        controller: fromCtrl,
+                        hint: 'Откуда (город или адрес)',
+                      ),
+                      const SizedBox(height: 10),
+                      _buildSheetInput(
+                        controller: toCtrl,
+                        hint: 'Куда (город или адрес)',
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton(
+                          onPressed: _isSaving
+                              ? null
+                              : () async {
+                                  final from = fromCtrl.text.trim();
+                                  final to = toCtrl.text.trim();
+                                  if (from.isEmpty || to.isEmpty) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Заполните пункты «Откуда» и «Куда»'),
+                                        backgroundColor: Color(0xFFEB4244),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  final title = titleCtrl.text.trim().isNotEmpty
+                                      ? titleCtrl.text.trim()
+                                      : '$from → $to';
+                                  setState(() => _isSaving = true);
+                                  setSheetState(() {});
+                                  try {
+                                    final created = await ref
+                                        .read(profileExtrasRepositoryProvider)
+                                        .createSavedRoute(
+                                          title: title,
+                                          fromSettlement: from,
+                                          toSettlement: to,
+                                        );
+                                    if (!mounted) return;
+                                    setState(() {
+                                      _routes.insert(0, created);
+                                      _isSaving = false;
+                                    });
+                                    if (ctx.mounted) Navigator.of(ctx).pop();
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Маршрут сохранён'),
+                                        backgroundColor: Color(0xFF1EB74D),
+                                      ),
+                                    );
+                                  } catch (e) {
+                                    if (mounted) setState(() => _isSaving = false);
+                                    if (ctx.mounted) setSheetState(() {});
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Ошибка сохранения: $e'),
+                                          backgroundColor: const Color(0xFFEB4244),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF1EB74D),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: Text(
+                            _isSaving ? 'Сохранение...' : 'Сохранить маршрут',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontFamily: 'Gilroy',
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -263,8 +315,25 @@ class _SavedRoutesScreenState extends State<SavedRoutesScreen> {
     );
   }
 
+  Future<void> _deleteRoute(int index, SavedRouteRecord item) async {
+    setState(() => _routes.removeAt(index));
+    try {
+      await ref.read(profileExtrasRepositoryProvider).deleteSavedRoute(item.id);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _routes.insert(index.clamp(0, _routes.length), item));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось удалить маршрут: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isGuest = ref.watch(authControllerProvider).user == null;
     return Scaffold(
       backgroundColor: const Color(0xFFF1F2F3),
       body: SafeArea(
@@ -272,88 +341,100 @@ class _SavedRoutesScreenState extends State<SavedRoutesScreen> {
           children: [
             const _SubScreenHeader(title: 'Сохраненные маршруты'),
             Expanded(
-              child: _routes.isEmpty
+              child: _isLoading
                   ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text(
-                          'Пока нет сохранённых маршрутов.\nДобавьте частые направления для быстрого поиска.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Color(0xFF61636B),
-                            fontSize: 15,
-                            fontFamily: 'Gilroy',
-                          ),
-                        ),
-                      ),
+                      child: CircularProgressIndicator(color: Color(0xFF1EB74D)),
                     )
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _routes.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (context, index) {
-                        final item = _routes[index];
-                        return Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 42,
-                                height: 42,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE8F8ED),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Icon(
-                                  Icons.route_rounded,
-                                  color: Color(0xFF1EB74D),
-                                  size: 22,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      item.title,
-                                      style: const TextStyle(
-                                        color: Color(0xFF0C0C0C),
-                                        fontSize: 15,
-                                        fontFamily: 'Gilroy',
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                  : RefreshIndicator(
+                      color: const Color(0xFF1EB74D),
+                      onRefresh: _loadRoutes,
+                      child: _routes.isEmpty
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(24, 120, 24, 24),
+                                  child: Text(
+                                    isGuest
+                                        ? 'Войдите в аккаунт для сохранения частых маршрутов.'
+                                        : 'Пока нет сохранённых маршрутов.\nДобавьте частые направления для быстрого поиска.',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Color(0xFF61636B),
+                                      fontSize: 15,
+                                      fontFamily: 'Gilroy',
                                     ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '${item.from} → ${item.to}',
-                                      style: const TextStyle(
-                                        color: Color(0xFF61636B),
-                                        fontSize: 13,
-                                        fontFamily: 'Gilroy',
+                                  ),
+                                ),
+                              ],
+                            )
+                          : ListView.separated(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.all(16),
+                              itemCount: _routes.length,
+                              separatorBuilder: (_, _) => const SizedBox(height: 10),
+                              itemBuilder: (context, index) {
+                                final item = _routes[index];
+                                return Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 42,
+                                        height: 42,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFE8F8ED),
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: const Icon(
+                                          Icons.route_rounded,
+                                          color: Color(0xFF1EB74D),
+                                          size: 22,
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                onPressed: () {
-                                  setState(() => _routes.removeAt(index));
-                                },
-                                icon: const Icon(
-                                  Icons.delete_outline_rounded,
-                                  color: Color(0xFF95969C),
-                                  size: 22,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.title,
+                                              style: const TextStyle(
+                                                color: Color(0xFF0C0C0C),
+                                                fontSize: 15,
+                                                fontFamily: 'Gilroy',
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${item.fromSettlement} → ${item.toSettlement}',
+                                              style: const TextStyle(
+                                                color: Color(0xFF61636B),
+                                                fontSize: 13,
+                                                fontFamily: 'Gilroy',
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      IconButton(
+                                        onPressed: () => _deleteRoute(index, item),
+                                        icon: const Icon(
+                                          Icons.delete_outline_rounded,
+                                          color: Color(0xFF95969C),
+                                          size: 22,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
                     ),
             ),
             Container(
@@ -638,38 +719,60 @@ class OrderHistoryScreen extends ConsumerWidget {
 // 3. Жалобы
 // ===========================================================================
 
-class _ComplaintItem {
-  final String category;
-  final String text;
-  final String status;
-  final String date;
-
-  const _ComplaintItem({
-    required this.category,
-    required this.text,
-    required this.status,
-    required this.date,
-  });
-}
-
-class ComplaintsScreen extends StatefulWidget {
+class ComplaintsScreen extends ConsumerStatefulWidget {
   const ComplaintsScreen({super.key});
 
   @override
-  State<ComplaintsScreen> createState() => _ComplaintsScreenState();
+  ConsumerState<ComplaintsScreen> createState() => _ComplaintsScreenState();
 }
 
-class _ComplaintsScreenState extends State<ComplaintsScreen> {
-  final List<_ComplaintItem> _complaints = [
-    const _ComplaintItem(
-      category: 'Опоздание на посадку',
-      text: 'Водитель задержался на 25 минут без предупреждения в чате.',
-      status: 'Решено',
-      date: '12 мая',
-    ),
-  ];
+class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen> {
+  List<ComplaintRecord> _complaints = [];
+  bool _isLoading = true;
+  bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadComplaints());
+  }
+
+  Future<void> _loadComplaints() async {
+    if (ref.read(authControllerProvider).user == null) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      final list = await ref.read(profileExtrasRepositoryProvider).listComplaints();
+      if (!mounted) return;
+      setState(() {
+        _complaints = list;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось загрузить обращения: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    }
+  }
 
   void _openCreateComplaintSheet() {
+    if (ref.read(authControllerProvider).user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Войдите в аккаунт для сохранения'),
+          backgroundColor: Color(0xFFEB4244),
+        ),
+      );
+      return;
+    }
+
     String selectedCategory = 'Нарушение правил поездки';
     final textCtrl = TextEditingController();
     const categories = [
@@ -780,36 +883,53 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                         width: double.infinity,
                         height: 48,
                         child: ElevatedButton(
-                          onPressed: () {
-                            final body = textCtrl.text.trim();
-                            if (body.isEmpty) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Опишите причину жалобы'),
-                                  backgroundColor: Color(0xFFEB4244),
-                                ),
-                              );
-                              return;
-                            }
-                            setState(() {
-                              _complaints.insert(
-                                0,
-                                _ComplaintItem(
-                                  category: selectedCategory,
-                                  text: body,
-                                  status: 'На рассмотрении',
-                                  date: 'Сегодня',
-                                ),
-                              );
-                            });
-                            Navigator.of(ctx).pop();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Обращение отправлено в поддержку'),
-                                backgroundColor: Color(0xFF1EB74D),
-                              ),
-                            );
-                          },
+                          onPressed: _isSubmitting
+                              ? null
+                              : () async {
+                                  final body = textCtrl.text.trim();
+                                  if (body.length < 5) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Опишите причину жалобы (минимум 5 символов)'),
+                                        backgroundColor: Color(0xFFEB4244),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  setState(() => _isSubmitting = true);
+                                  setSheetState(() {});
+                                  try {
+                                    final created = await ref
+                                        .read(profileExtrasRepositoryProvider)
+                                        .createComplaint(
+                                          category: selectedCategory,
+                                          description: body,
+                                        );
+                                    if (!mounted) return;
+                                    setState(() {
+                                      _complaints.insert(0, created);
+                                      _isSubmitting = false;
+                                    });
+                                    if (ctx.mounted) Navigator.of(ctx).pop();
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Обращение отправлено в поддержку'),
+                                        backgroundColor: Color(0xFF1EB74D),
+                                      ),
+                                    );
+                                  } catch (e) {
+                                    if (mounted) setState(() => _isSubmitting = false);
+                                    if (ctx.mounted) setSheetState(() {});
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Ошибка отправки: $e'),
+                                          backgroundColor: const Color(0xFFEB4244),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF1EB74D),
                             foregroundColor: Colors.white,
@@ -818,9 +938,9 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          child: const Text(
-                            'Отправить жалобу',
-                            style: TextStyle(
+                          child: Text(
+                            _isSubmitting ? 'Отправка...' : 'Отправить жалобу',
+                            style: const TextStyle(
                               fontSize: 15,
                               fontFamily: 'Gilroy',
                               fontWeight: FontWeight.w600,
@@ -841,6 +961,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isGuest = ref.watch(authControllerProvider).user == null;
     return Scaffold(
       backgroundColor: const Color(0xFFF1F2F3),
       body: SafeArea(
@@ -848,83 +969,112 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           children: [
             const _SubScreenHeader(title: 'Жалобы'),
             Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: _complaints.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (context, index) {
-                  final item = _complaints[index];
-                  final isResolved = item.status == 'Решено';
-                  final chipColor = isResolved
-                      ? const Color(0xFF1EB74D)
-                      : const Color(0xFFFF9500);
+              child: _isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(color: Color(0xFF1EB74D)),
+                    )
+                  : RefreshIndicator(
+                      color: const Color(0xFF1EB74D),
+                      onRefresh: _loadComplaints,
+                      child: _complaints.isEmpty
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(24, 120, 24, 24),
+                                  child: Text(
+                                    isGuest
+                                        ? 'Войдите в аккаунт для просмотра и подачи обращений.'
+                                        : 'У вас пока нет обращений в поддержку.',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Color(0xFF61636B),
+                                      fontSize: 15,
+                                      fontFamily: 'Gilroy',
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : ListView.separated(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.all(16),
+                              itemCount: _complaints.length,
+                              separatorBuilder: (_, _) => const SizedBox(height: 10),
+                              itemBuilder: (context, index) {
+                                final item = _complaints[index];
+                                final isResolved = item.status == 'resolved';
+                                final chipColor = isResolved
+                                    ? const Color(0xFF1EB74D)
+                                    : const Color(0xFFFF9500);
 
-                  return Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                item.category,
-                                style: const TextStyle(
-                                  color: Color(0xFF0C0C0C),
-                                  fontSize: 15,
-                                  fontFamily: 'Gilroy',
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                                return Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              item.category,
+                                              style: const TextStyle(
+                                                color: Color(0xFF0C0C0C),
+                                                fontSize: 15,
+                                                fontFamily: 'Gilroy',
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: chipColor.withValues(alpha: 0.14),
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              item.statusLabel,
+                                              style: TextStyle(
+                                                color: chipColor,
+                                                fontSize: 12,
+                                                fontFamily: 'Gilroy',
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        item.description,
+                                        style: const TextStyle(
+                                          color: Color(0xFF61636B),
+                                          fontSize: 14,
+                                          fontFamily: 'Gilroy',
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        _formatRuDate(item.createdAt),
+                                        style: const TextStyle(
+                                          color: Color(0xFF95969C),
+                                          fontSize: 12,
+                                          fontFamily: 'Gilroy',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: chipColor.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                item.status,
-                                style: TextStyle(
-                                  color: chipColor,
-                                  fontSize: 12,
-                                  fontFamily: 'Gilroy',
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          item.text,
-                          style: const TextStyle(
-                            color: Color(0xFF61636B),
-                            fontSize: 14,
-                            fontFamily: 'Gilroy',
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          item.date,
-                          style: const TextStyle(
-                            color: Color(0xFF95969C),
-                            fontSize: 12,
-                            fontFamily: 'Gilroy',
-                          ),
-                        ),
-                      ],
                     ),
-                  );
-                },
-              ),
             ),
             Container(
               width: double.infinity,
@@ -968,21 +1118,71 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
 // 4. Уведомления
 // ===========================================================================
 
-class NotificationsSettingsScreen extends StatefulWidget {
+class NotificationsSettingsScreen extends ConsumerStatefulWidget {
   const NotificationsSettingsScreen({super.key});
 
   @override
-  State<NotificationsSettingsScreen> createState() =>
+  ConsumerState<NotificationsSettingsScreen> createState() =>
       _NotificationsSettingsScreenState();
 }
 
 class _NotificationsSettingsScreenState
-    extends State<NotificationsSettingsScreen> {
-  bool _pushAll = true;
-  bool _bookings = true;
-  bool _chat = true;
-  bool _payments = true;
-  bool _promo = false;
+    extends ConsumerState<NotificationsSettingsScreen> {
+  NotificationPrefs _prefs = const NotificationPrefs();
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadPrefs());
+  }
+
+  Future<void> _loadPrefs() async {
+    if (ref.read(authControllerProvider).user == null) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+    try {
+      final loaded =
+          await ref.read(profileExtrasRepositoryProvider).getNotificationPreferences();
+      if (!mounted) return;
+      setState(() {
+        _prefs = loaded;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _updatePref(NotificationPrefs nextPrefs) async {
+    if (ref.read(authControllerProvider).user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Войдите в аккаунт для сохранения'),
+          backgroundColor: Color(0xFFEB4244),
+        ),
+      );
+      return;
+    }
+    final prev = _prefs;
+    setState(() => _prefs = nextPrefs);
+    try {
+      final saved = await ref
+          .read(profileExtrasRepositoryProvider)
+          .updateNotificationPreferences(nextPrefs);
+      if (mounted) setState(() => _prefs = saved);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _prefs = prev);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось сохранить настройки: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -992,6 +1192,12 @@ class _NotificationsSettingsScreenState
         child: Column(
           children: [
             const _SubScreenHeader(title: 'Уведомления'),
+            if (_isLoading)
+              const LinearProgressIndicator(
+                minHeight: 2,
+                color: Color(0xFF1EB74D),
+                backgroundColor: Color(0xFFE4E5E6),
+              ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(16),
@@ -999,36 +1205,36 @@ class _NotificationsSettingsScreenState
                   _buildSwitchTile(
                     title: 'Push-уведомления',
                     subtitle: 'Включить оповещения на устройстве',
-                    value: _pushAll,
-                    onChanged: (v) => setState(() => _pushAll = v),
+                    value: _prefs.pushEnabled,
+                    onChanged: (v) => _updatePref(_prefs.copyWith(pushEnabled: v)),
                   ),
                   const SizedBox(height: 10),
                   _buildSwitchTile(
                     title: 'Новые бронирования и статусы',
                     subtitle: 'Подтверждение, отмена и напоминания о выезде',
-                    value: _bookings,
-                    onChanged: (v) => setState(() => _bookings = v),
+                    value: _prefs.bookingsEnabled,
+                    onChanged: (v) => _updatePref(_prefs.copyWith(bookingsEnabled: v)),
                   ),
                   const SizedBox(height: 10),
                   _buildSwitchTile(
                     title: 'Сообщения в чате',
                     subtitle: 'Новые сообщения от водителей и пассажиров',
-                    value: _chat,
-                    onChanged: (v) => setState(() => _chat = v),
+                    value: _prefs.chatEnabled,
+                    onChanged: (v) => _updatePref(_prefs.copyWith(chatEnabled: v)),
                   ),
                   const SizedBox(height: 10),
                   _buildSwitchTile(
                     title: 'Статус оплаты и чеки',
                     subtitle: 'Уведомления об оплате комиссии',
-                    value: _payments,
-                    onChanged: (v) => setState(() => _payments = v),
+                    value: _prefs.paymentsEnabled,
+                    onChanged: (v) => _updatePref(_prefs.copyWith(paymentsEnabled: v)),
                   ),
                   const SizedBox(height: 10),
                   _buildSwitchTile(
                     title: 'Новости и акции',
                     subtitle: 'Скидки на комиссию и обновления сервиса',
-                    value: _promo,
-                    onChanged: (v) => setState(() => _promo = v),
+                    value: _prefs.promoEnabled,
+                    onChanged: (v) => _updatePref(_prefs.copyWith(promoEnabled: v)),
                   ),
                 ],
               ),
@@ -1081,45 +1287,125 @@ class _NotificationsSettingsScreenState
 // 5. Способ оплаты
 // ===========================================================================
 
-class _PaymentMethodItem {
-  final String id;
-  final String title;
-  final String subtitle;
-  final IconData icon;
-
-  const _PaymentMethodItem({
-    required this.id,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-  });
-}
-
-class PaymentMethodsScreen extends StatefulWidget {
+class PaymentMethodsScreen extends ConsumerStatefulWidget {
   const PaymentMethodsScreen({super.key});
 
   @override
-  State<PaymentMethodsScreen> createState() => _PaymentMethodsScreenState();
+  ConsumerState<PaymentMethodsScreen> createState() =>
+      _PaymentMethodsScreenState();
 }
 
-class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
-  String _selectedId = 'mir_4276';
-  final List<_PaymentMethodItem> _methods = [
-    const _PaymentMethodItem(
-      id: 'mir_4276',
-      title: 'Мир •••• 4276',
-      subtitle: 'Основная банковская карта',
-      icon: Icons.credit_card_rounded,
-    ),
-    const _PaymentMethodItem(
-      id: 'sbp',
-      title: 'СБП (Система быстрых платежей)',
-      subtitle: 'Мгновенная оплата без ввода карты',
-      icon: Icons.qr_code_2_rounded,
-    ),
-  ];
+class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
+  List<PaymentMethodRecord> _methods = [];
+  bool _isLoading = true;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadMethods());
+  }
+
+  Future<void> _loadMethods() async {
+    if (ref.read(authControllerProvider).user == null) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      final list = await ref.read(profileExtrasRepositoryProvider).listPaymentMethods();
+      if (!mounted) return;
+      setState(() {
+        _methods = list;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось загрузить способы оплаты: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    }
+  }
+
+  Future<void> _selectDefault(PaymentMethodRecord m) async {
+    if (m.isDefault) return;
+    try {
+      await ref.read(profileExtrasRepositoryProvider).setDefaultPaymentMethod(m.id);
+      await _loadMethods();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось выбрать способ оплаты: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteMethod(PaymentMethodRecord m) async {
+    try {
+      await ref.read(profileExtrasRepositoryProvider).deletePaymentMethod(m.id);
+      await _loadMethods();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось удалить способ оплаты: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    }
+  }
+
+  Future<void> _connectSbp() async {
+    if (ref.read(authControllerProvider).user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Войдите в аккаунт для сохранения'),
+          backgroundColor: Color(0xFFEB4244),
+        ),
+      );
+      return;
+    }
+    try {
+      await ref.read(profileExtrasRepositoryProvider).createSbpPaymentMethod(
+            isDefault: _methods.isEmpty,
+          );
+      await _loadMethods();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('СБП подключена'),
+          backgroundColor: Color(0xFF1EB74D),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Ошибка подключения СБП: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    }
+  }
 
   void _openAddCardSheet() {
+    if (ref.read(authControllerProvider).user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Войдите в аккаунт для сохранения'),
+          backgroundColor: Color(0xFFEB4244),
+        ),
+      );
+      return;
+    }
+
     final numberCtrl = TextEditingController();
     final expiryCtrl = TextEditingController();
 
@@ -1128,140 +1414,158 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: Container(
-            decoration: const BoxDecoration(
-              color: Color(0xFFF1F2F3),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-            ),
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 43,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFCACBCE),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Добавить банковскую карту',
-                    style: TextStyle(
-                      color: Color(0xFF0C0C0C),
-                      fontSize: 18,
-                      fontFamily: 'Gilroy',
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: TextField(
-                      controller: numberCtrl,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(16),
-                      ],
-                      decoration: const InputDecoration(
-                        hintText: 'Номер карты (16 цифр)',
-                        border: InputBorder.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: TextField(
-                      controller: expiryCtrl,
-                      keyboardType: TextInputType.datetime,
-                      inputFormatters: [LengthLimitingTextInputFormatter(5)],
-                      decoration: const InputDecoration(
-                        hintText: 'Срок действия (ММ/ГГ)',
-                        border: InputBorder.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        final digits = numberCtrl.text.trim();
-                        final expiry = expiryCtrl.text.trim();
-                        if (digits.length < 16 || !expiry.contains('/')) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Введите 16 цифр карты и срок ММ/ГГ'),
-                              backgroundColor: Color(0xFFEB4244),
-                            ),
-                          );
-                          return;
-                        }
-                        final last4 = digits.substring(digits.length - 4);
-                        final id = 'card_$last4';
-                        setState(() {
-                          _methods.insert(
-                            0,
-                            _PaymentMethodItem(
-                              id: id,
-                              title: 'Карта •••• $last4',
-                              subtitle: 'Действует до $expiry',
-                              icon: Icons.credit_card_rounded,
-                            ),
-                          );
-                          _selectedId = id;
-                        });
-                        Navigator.of(ctx).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Карта привязана'),
-                            backgroundColor: Color(0xFF1EB74D),
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(ctx).viewInsets.bottom,
+              ),
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF1F2F3),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                ),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+                child: SafeArea(
+                  top: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 43,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFCACBCE),
+                            borderRadius: BorderRadius.circular(16),
                           ),
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1EB74D),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Добавить банковскую карту',
+                        style: TextStyle(
+                          color: Color(0xFF0C0C0C),
+                          fontSize: 18,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                      ),
-                      child: const Text(
-                        'Привязать карту',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontFamily: 'Gilroy',
-                          fontWeight: FontWeight.w600,
+                        child: TextField(
+                          controller: numberCtrl,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(16),
+                          ],
+                          decoration: const InputDecoration(
+                            hintText: 'Номер карты (16 цифр)',
+                            border: InputBorder.none,
+                          ),
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: TextField(
+                          controller: expiryCtrl,
+                          keyboardType: TextInputType.datetime,
+                          inputFormatters: [LengthLimitingTextInputFormatter(5)],
+                          decoration: const InputDecoration(
+                            hintText: 'Срок действия (ММ/ГГ)',
+                            border: InputBorder.none,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton(
+                          onPressed: _isSaving
+                              ? null
+                              : () async {
+                                  final digits = numberCtrl.text.trim();
+                                  final expiry = expiryCtrl.text.trim();
+                                  if (digits.length < 16 || !RegExp(r'^\d{2}/\d{2}$').hasMatch(expiry)) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Введите 16 цифр карты и срок ММ/ГГ'),
+                                        backgroundColor: Color(0xFFEB4244),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  setState(() => _isSaving = true);
+                                  setSheetState(() {});
+                                  try {
+                                    await ref
+                                        .read(profileExtrasRepositoryProvider)
+                                        .createCardPaymentMethod(
+                                          rawCardNumber: digits,
+                                          expiryMmYy: expiry,
+                                          isDefault: true,
+                                        );
+                                    if (!mounted) return;
+                                    setState(() => _isSaving = false);
+                                    if (ctx.mounted) Navigator.of(ctx).pop();
+                                    await _loadMethods();
+                                    if (!mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Карта привязана'),
+                                        backgroundColor: Color(0xFF1EB74D),
+                                      ),
+                                    );
+                                  } catch (e) {
+                                    if (mounted) setState(() => _isSaving = false);
+                                    if (ctx.mounted) setSheetState(() {});
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Ошибка привязки карты: $e'),
+                                          backgroundColor: const Color(0xFFEB4244),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF1EB74D),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: Text(
+                            _isSaving ? 'Привязка...' : 'Привязать карту',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontFamily: 'Gilroy',
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );
@@ -1269,6 +1573,9 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isGuest = ref.watch(authControllerProvider).user == null;
+    final hasSbp = _methods.any((m) => m.isSbp);
+
     return Scaffold(
       backgroundColor: const Color(0xFFF1F2F3),
       body: SafeArea(
@@ -1276,80 +1583,121 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
           children: [
             const _SubScreenHeader(title: 'Способ оплаты'),
             Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: _methods.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (context, index) {
-                  final m = _methods[index];
-                  final selected = m.id == _selectedId;
-                  return InkWell(
-                    onTap: () => setState(() => _selectedId = m.id),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: selected
-                            ? Border.all(color: const Color(0xFF1EB74D), width: 1.5)
-                            : null,
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE8F8ED),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(
-                              m.icon,
-                              color: const Color(0xFF1EB74D),
-                              size: 22,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+              child: _isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(color: Color(0xFF1EB74D)),
+                    )
+                  : RefreshIndicator(
+                      color: const Color(0xFF1EB74D),
+                      onRefresh: _loadMethods,
+                      child: _methods.isEmpty
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
                               children: [
-                                Text(
-                                  m.title,
-                                  style: const TextStyle(
-                                    color: Color(0xFF0C0C0C),
-                                    fontSize: 15,
-                                    fontFamily: 'Gilroy',
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  m.subtitle,
-                                  style: const TextStyle(
-                                    color: Color(0xFF61636B),
-                                    fontSize: 13,
-                                    fontFamily: 'Gilroy',
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(24, 120, 24, 24),
+                                  child: Text(
+                                    isGuest
+                                        ? 'Войдите в аккаунт для управления способами оплаты.'
+                                        : 'У вас пока нет привязанных способов оплаты.\nДобавьте банковскую карту или подключите СБП.',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Color(0xFF61636B),
+                                      fontSize: 15,
+                                      fontFamily: 'Gilroy',
+                                    ),
                                   ),
                                 ),
                               ],
+                            )
+                          : ListView.separated(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.all(16),
+                              itemCount: _methods.length,
+                              separatorBuilder: (_, _) => const SizedBox(height: 10),
+                              itemBuilder: (context, index) {
+                                final m = _methods[index];
+                                final selected = m.isDefault;
+                                return InkWell(
+                                  onTap: () => _selectDefault(m),
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: selected
+                                          ? Border.all(color: const Color(0xFF1EB74D), width: 1.5)
+                                          : null,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 42,
+                                          height: 42,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFE8F8ED),
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                          child: Icon(
+                                            m.isSbp
+                                                ? Icons.qr_code_2_rounded
+                                                : Icons.credit_card_rounded,
+                                            color: const Color(0xFF1EB74D),
+                                            size: 22,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                m.displayLabel,
+                                                style: const TextStyle(
+                                                  color: Color(0xFF0C0C0C),
+                                                  fontSize: 15,
+                                                  fontFamily: 'Gilroy',
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                m.isSbp
+                                                    ? 'Мгновенная оплата без ввода карты'
+                                                    : 'Действует до ${m.expiryMmYy ?? '--/--'}',
+                                                style: const TextStyle(
+                                                  color: Color(0xFF61636B),
+                                                  fontSize: 13,
+                                                  fontFamily: 'Gilroy',
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        IconButton(
+                                          onPressed: () => _deleteMethod(m),
+                                          icon: const Icon(
+                                            Icons.delete_outline_rounded,
+                                            color: Color(0xFF95969C),
+                                            size: 20,
+                                          ),
+                                        ),
+                                        Icon(
+                                          selected
+                                              ? Icons.radio_button_checked_rounded
+                                              : Icons.radio_button_off_rounded,
+                                          color: selected
+                                              ? const Color(0xFF1EB74D)
+                                              : const Color(0xFF95969C),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                          ),
-                          Icon(
-                            selected
-                                ? Icons.radio_button_checked_rounded
-                                : Icons.radio_button_off_rounded,
-                            color: selected
-                                ? const Color(0xFF1EB74D)
-                                : const Color(0xFF95969C),
-                          ),
-                        ],
-                      ),
                     ),
-                  );
-                },
-              ),
             ),
             Container(
               width: double.infinity,
@@ -1358,28 +1706,60 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                 color: Color(0xFFF1F2F3),
                 border: Border(top: BorderSide(color: Color(0xFFE4E5E6))),
               ),
-              child: SizedBox(
-                height: 48,
-                child: ElevatedButton.icon(
-                  onPressed: _openAddCardSheet,
-                  icon: const Icon(Icons.add_card_rounded, size: 20),
-                  label: const Text(
-                    'Добавить карту',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontFamily: 'Gilroy',
-                      fontWeight: FontWeight.w600,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!hasSbp) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      height: 44,
+                      child: OutlinedButton.icon(
+                        onPressed: _connectSbp,
+                        icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                        label: const Text(
+                          'Подключить СБП',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF1EB74D),
+                          side: const BorderSide(color: Color(0xFF1EB74D)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton.icon(
+                      onPressed: _openAddCardSheet,
+                      icon: const Icon(Icons.add_card_rounded, size: 20),
+                      label: const Text(
+                        'Добавить карту',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1EB74D),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
                     ),
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1EB74D),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
+                ],
               ),
             ),
           ],

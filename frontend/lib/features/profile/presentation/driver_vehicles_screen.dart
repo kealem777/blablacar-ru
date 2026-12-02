@@ -24,22 +24,57 @@ class DriverVehiclesScreen extends ConsumerStatefulWidget {
 
 class _DriverVehiclesScreenState extends ConsumerState<DriverVehiclesScreen> {
   late List<DriverVehicleItem> _vehicles;
+  bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
     _vehicles = List<DriverVehicleItem>.from(widget.initialVehicles);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final user = ref.read(authControllerProvider).user;
-      if (_vehicles.isEmpty && user != null && user.hasVehicle) {
+      _loadVehicles();
+    });
+  }
+
+  Future<void> _loadVehicles() async {
+    final user = ref.read(authControllerProvider).user;
+    if (user == null) return;
+
+    setState(() => _isLoading = true);
+    try {
+      final records = await ref.read(profileExtrasRepositoryProvider).listVehicles();
+      if (!mounted) return;
+      if (records.isNotEmpty) {
         setState(() {
-          _vehicles.add(
-            DriverVehicleItem(
-              modelName: user.carModel!,
-              plateNumber: user.carPlate ?? '—',
-            ),
-          );
+          _vehicles = records
+              .map(
+                (v) => DriverVehicleItem(
+                  id: v.id,
+                  modelName: v.fullName,
+                  plateNumber: v.plateNumber,
+                  seatsCount: v.seatsCount,
+                  vehicleType: v.vehicleType == 'bus' ? 'Автобус' : 'Легковой',
+                  isVerified: v.isVerified,
+                ),
+              )
+              .toList();
+          _isLoading = false;
         });
+        return;
+      }
+    } catch (_) {
+      // Fallback to profile vehicle below if network unavailable.
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      if (_vehicles.isEmpty && user.hasVehicle) {
+        _vehicles.add(
+          DriverVehicleItem(
+            modelName: user.carModel!,
+            plateNumber: user.carPlate ?? '—',
+          ),
+        );
       }
     });
   }
@@ -50,15 +85,57 @@ class _DriverVehiclesScreenState extends ConsumerState<DriverVehiclesScreen> {
         builder: (_) => const DriverAddVehicleScreen(),
       ),
     );
-    if (added != null && mounted) {
-      setState(() => _vehicles.add(added));
+    if (added == null || !mounted) return;
+
+    final user = ref.read(authControllerProvider).user;
+    DriverVehicleItem itemToAdd = added;
+
+    if (user != null) {
+      final parts = added.modelName.trim().split(RegExp(r'\s+'));
+      final brand = parts.isNotEmpty && parts.first.isNotEmpty ? parts.first : 'Авто';
+      final model = parts.length > 1 ? parts.sublist(1).join(' ') : brand;
+      final isBus =
+          added.seatsCount > 8 || added.vehicleType.toLowerCase().contains('автобус');
       try {
-        await ref.read(authControllerProvider.notifier).updateProfile(
-              carModel: added.modelName,
-              carPlate: added.plateNumber,
+        final created = await ref.read(profileExtrasRepositoryProvider).createVehicle(
+              brand: brand,
+              model: model,
+              vehicleType: isBus ? 'bus' : 'car',
+              plateNumber: added.plateNumber,
+              seatsCount: added.seatsCount,
+              photoUrl: added.photoBytes != null ? 'local://vehicle_photo' : null,
+              stsDocumentUrl: added.stsBytes != null ? 'local://sts_document' : null,
             );
-      } catch (_) {}
+        itemToAdd = DriverVehicleItem(
+          id: created.id,
+          modelName: created.fullName,
+          plateNumber: created.plateNumber,
+          seatsCount: created.seatsCount,
+          vehicleType: created.vehicleType == 'bus' ? 'Автобус' : 'Легковой',
+          isVerified: created.isVerified,
+          photoBytes: added.photoBytes,
+          stsBytes: added.stsBytes,
+        );
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Не удалось сохранить ТС на сервере: $e'),
+              backgroundColor: const Color(0xFFEB4244),
+            ),
+          );
+        }
+      }
     }
+
+    if (!mounted) return;
+    setState(() => _vehicles.insert(0, itemToAdd));
+    try {
+      await ref.read(authControllerProvider.notifier).updateProfile(
+            carModel: itemToAdd.modelName,
+            carPlate: itemToAdd.plateNumber,
+          );
+    } catch (_) {}
   }
 
   @override
@@ -119,7 +196,11 @@ class _DriverVehiclesScreenState extends ConsumerState<DriverVehiclesScreen> {
 
             // Body
             Expanded(
-              child: _vehicles.isEmpty ? _buildEmptyState() : _buildListState(),
+              child: _isLoading && _vehicles.isEmpty
+                  ? const Center(
+                      child: CircularProgressIndicator(color: Color(0xFF1EB74D)),
+                    )
+                  : (_vehicles.isEmpty ? _buildEmptyState() : _buildListState()),
             ),
 
             // Sticky bottom button when list is non-empty
@@ -252,7 +333,13 @@ class _DriverVehiclesScreenState extends ConsumerState<DriverVehiclesScreen> {
               );
               if (!mounted) return;
               if (result == true) {
+                final removed = _vehicles[index];
                 setState(() => _vehicles.removeAt(index));
+                if (removed.id != null) {
+                  try {
+                    await ref.read(profileExtrasRepositoryProvider).deleteVehicle(removed.id!);
+                  } catch (_) {}
+                }
                 final nextCar = _vehicles.isNotEmpty ? _vehicles.first : null;
                 try {
                   await ref.read(authControllerProvider.notifier).updateProfile(
@@ -394,6 +481,7 @@ class _DriverVehiclesScreenState extends ConsumerState<DriverVehiclesScreen> {
 }
 
 class DriverVehicleItem {
+  final String? id;
   final String modelName;
   final String plateNumber;
   final int seatsCount;
@@ -403,6 +491,7 @@ class DriverVehicleItem {
   final Uint8List? stsBytes;
 
   const DriverVehicleItem({
+    this.id,
     required this.modelName,
     required this.plateNumber,
     this.seatsCount = 4,
