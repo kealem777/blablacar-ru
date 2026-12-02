@@ -152,7 +152,7 @@ class _PassengerTripDetailsScreenState
                 Expanded(
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.only(bottom: 148),
+                    padding: const EdgeInsets.only(bottom: 185),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1049,10 +1049,20 @@ class _PassengerTripDetailsScreenState
 
     setState(() => _isActionLoading = true);
     try {
+      final extras = <String>[
+        if (result.childSeat) 'Детское кресло',
+        if (result.luggage) 'Багаж',
+        if (result.pets) 'Животные',
+      ];
+      final routeNote = '${result.pickupPoint} → ${result.dropoffPoint}';
+      final fullComment = extras.isEmpty
+          ? routeNote
+          : '$routeNote • Доп. услуги: ${extras.join(', ')}';
+
       final created = await ref.read(bookingsRepositoryProvider).createBooking(
             tripId: trip.id!,
             seatsCount: result.passengersCount,
-            comment: '${result.pickupPoint} → ${result.dropoffPoint}',
+            comment: fullComment,
           );
       if (!mounted) return;
       setState(() => _activeBooking = created);

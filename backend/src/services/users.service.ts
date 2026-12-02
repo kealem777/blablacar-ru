@@ -2,6 +2,12 @@ import { usersRepository, UserRecord } from '../repositories/users.repository';
 import { AppError } from '../utils/appError';
 import { formatRatingDisplay, sanitizeText } from '../utils/sanitize';
 
+const CANONICAL_SEED_USER_IDS = new Set([
+  '11111111-1111-1111-1111-111111111101', // Виктор Орлов
+  '11111111-1111-1111-1111-111111111102', // Алексей Морозов
+  '11111111-1111-1111-1111-111111111103', // Анастасия Смирнова
+]);
+
 function serializeUser(user: UserRecord, includePrivate = false, completedTripsCount?: number) {
   const ratingInfo = formatRatingDisplay(
     Number(user.rating_avg),
@@ -53,9 +59,10 @@ export const usersService = {
       car_color?: string | null;
     }
   ) {
+    const isCanonicalSeed = CANONICAL_SEED_USER_IDS.has(userId);
     const updated = await usersRepository.updateProfile(userId, {
       full_name:
-        payload.full_name !== undefined
+        !isCanonicalSeed && payload.full_name !== undefined
           ? sanitizeText(payload.full_name, 120)
           : undefined,
       avatar_url:

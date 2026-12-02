@@ -556,7 +556,7 @@ class _DriverTripDetailsScreenState
                       },
                       child: SingleChildScrollView(
                         physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.only(bottom: 100),
+                        padding: const EdgeInsets.only(bottom: 120),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -1251,6 +1251,27 @@ class _DriverTripDetailsScreenState
 
   // MARK: - Card 2: Date, Seats, Options
   Widget _buildDetailsCard() {
+    final trip = widget.tripItem;
+    final depDate = widget.draft.departureDate ?? DateTime.now();
+    final depTime =
+        widget.draft.departureTime ?? const TimeOfDay(hour: 8, minute: 0);
+    final arrTime =
+        widget.draft.arrivalTime ?? const TimeOfDay(hour: 18, minute: 0);
+    final dateText = trip != null
+        ? '${trip.dateLabel}, ${trip.departureTimeLabel}'
+        : '${depDate.day} ${_monthRu(depDate.month)}, '
+            '${depTime.hour.toString().padLeft(2, '0')}:${depTime.minute.toString().padLeft(2, '0')}';
+    final arrivalText = trip != null
+        ? 'Прибытие ~${trip.arrivalTimeLabel}'
+        : 'Прибытие ~${arrTime.hour.toString().padLeft(2, '0')}:${arrTime.minute.toString().padLeft(2, '0')}';
+    final allowsLuggage = trip?.allowsLuggage ?? widget.draft.allowsLuggage;
+    final allowsPets = trip?.allowsPets ?? widget.draft.allowsPets;
+    final hasChildSeat = trip?.hasChildSeat ?? widget.draft.hasChildSeat;
+    final allowsParcel = trip?.allowsParcel ?? widget.draft.allowsParcel;
+    final parcelSizesText = (trip != null && trip.parcelSizes.isNotEmpty)
+        ? trip.parcelSizes.join(', ')
+        : 'S, M';
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -1266,7 +1287,7 @@ class _DriverTripDetailsScreenState
               Expanded(
                 child: _buildStatBox(
                   title: 'Дата и время',
-                  value: '15 мая, 08:00',
+                  value: dateText,
                 ),
               ),
               const SizedBox(width: 4),
@@ -1284,78 +1305,14 @@ class _DriverTripDetailsScreenState
           const SizedBox(height: 12),
 
           // Arrival time
-          const Row(
-            children: [
-              Icon(Icons.access_time_rounded,
-                  size: 15, color: Color(0xFF61636B)),
-              SizedBox(width: 6),
-              Text(
-                'Прибытие ~18:00',
-                style: TextStyle(
-                  color: Color(0xFF0C0C0C),
-                  fontSize: 15,
-                  fontFamily: 'Gilroy',
-                  fontWeight: FontWeight.w400,
-                  height: 1.33,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          // Luggage & Pets
-          const Wrap(
-            spacing: 12,
-            runSpacing: 6,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.work_outline_rounded,
-                      size: 15, color: Color(0xFF61636B)),
-                  SizedBox(width: 4),
-                  Text(
-                    'С багажом',
-                    style: TextStyle(
-                      color: Color(0xFF0C0C0C),
-                      fontSize: 15,
-                      fontFamily: 'Gilroy',
-                      fontWeight: FontWeight.w400,
-                      height: 1.33,
-                    ),
-                  ),
-                ],
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.pets_rounded, size: 15, color: Color(0xFF61636B)),
-                  SizedBox(width: 4),
-                  Text(
-                    'С животными',
-                    style: TextStyle(
-                      color: Color(0xFF0C0C0C),
-                      fontSize: 15,
-                      fontFamily: 'Gilroy',
-                      fontWeight: FontWeight.w400,
-                      height: 1.33,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          // Parcel row: "С посылкой • S, M • 2 из 3"
           Row(
             children: [
-              const Icon(Icons.inventory_2_outlined,
+              const Icon(Icons.access_time_rounded,
                   size: 15, color: Color(0xFF61636B)),
-              const SizedBox(width: 4),
-              const Text(
-                'С посылкой',
-                style: TextStyle(
+              const SizedBox(width: 6),
+              Text(
+                arrivalText,
+                style: const TextStyle(
                   color: Color(0xFF0C0C0C),
                   fontSize: 15,
                   fontFamily: 'Gilroy',
@@ -1363,33 +1320,116 @@ class _DriverTripDetailsScreenState
                   height: 1.33,
                 ),
               ),
-              _buildSmallDot(),
-              const Text(
-                'S, M',
-                style: TextStyle(
-                  color: Color(0xFF0C0C0C),
-                  fontSize: 15,
-                  fontFamily: 'Gilroy',
-                  fontWeight: FontWeight.w600,
-                  height: 1.33,
-                ),
-              ),
-              _buildSmallDot(),
-              const Text(
-                '2 из 3',
-                style: TextStyle(
-                  color: Color(0xFF0C0C0C),
-                  fontSize: 15,
-                  fontFamily: 'Gilroy',
-                  fontWeight: FontWeight.w600,
-                  height: 1.33,
-                ),
-              ),
             ],
           ),
+          if (allowsLuggage || allowsPets || hasChildSeat) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 12,
+              runSpacing: 6,
+              children: [
+                if (allowsLuggage)
+                  const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.work_outline_rounded,
+                          size: 15, color: Color(0xFF61636B)),
+                      SizedBox(width: 4),
+                      Text(
+                        'С багажом',
+                        style: TextStyle(
+                          color: Color(0xFF0C0C0C),
+                          fontSize: 15,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w400,
+                          height: 1.33,
+                        ),
+                      ),
+                    ],
+                  ),
+                if (allowsPets)
+                  const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.pets_rounded,
+                          size: 15, color: Color(0xFF61636B)),
+                      SizedBox(width: 4),
+                      Text(
+                        'С животными',
+                        style: TextStyle(
+                          color: Color(0xFF0C0C0C),
+                          fontSize: 15,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w400,
+                          height: 1.33,
+                        ),
+                      ),
+                    ],
+                  ),
+                if (hasChildSeat)
+                  const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.child_care_rounded,
+                          size: 15, color: Color(0xFF61636B)),
+                      SizedBox(width: 4),
+                      Text(
+                        'Дет. кресло',
+                        style: TextStyle(
+                          color: Color(0xFF0C0C0C),
+                          fontSize: 15,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w400,
+                          height: 1.33,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+          if (allowsParcel) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(Icons.inventory_2_outlined,
+                    size: 15, color: Color(0xFF61636B)),
+                const SizedBox(width: 4),
+                const Text(
+                  'С посылкой',
+                  style: TextStyle(
+                    color: Color(0xFF0C0C0C),
+                    fontSize: 15,
+                    fontFamily: 'Gilroy',
+                    fontWeight: FontWeight.w400,
+                    height: 1.33,
+                  ),
+                ),
+                _buildSmallDot(),
+                Text(
+                  parcelSizesText,
+                  style: const TextStyle(
+                    color: Color(0xFF0C0C0C),
+                    fontSize: 15,
+                    fontFamily: 'Gilroy',
+                    fontWeight: FontWeight.w600,
+                    height: 1.33,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  String _monthRu(int month) {
+    const months = [
+      'янв', 'фев', 'мар', 'апр', 'мая', 'июн',
+      'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
+    ];
+    return months[(month - 1).clamp(0, 11)];
   }
 
   Future<void> _decideLiveBooking(
@@ -1921,9 +1961,28 @@ class _DriverTripDetailsScreenState
   Widget _buildDriverCard() {
     final driver = widget.tripItem?.driver;
     final driverName = driver?.fullName ?? 'Виктор Орлов';
-    final isBus = widget.draft.vehicleType == TripVehicleType.bus;
-    final vehicleModel = driver?.carModel ??
-        (isBus ? 'Solaris StarLiner' : 'Toyota Camry');
+    final isBus = (widget.tripItem?.isBus ?? false) ||
+        widget.draft.vehicleType == TripVehicleType.bus;
+    final rawCar = driver?.carModel;
+    final rawCarLower = (rawCar ?? '').toLowerCase();
+    final isBusName = rawCarLower.contains('solaris') ||
+        rawCarLower.contains('gazelle') ||
+        rawCarLower.contains('sprinter') ||
+        rawCarLower.contains('автобус') ||
+        rawCarLower.contains('паз');
+    final displayModel = isBus
+        ? (isBusName ? rawCar! : 'Solaris StarLiner')
+        : (rawCar != null && rawCar.trim().isNotEmpty
+            ? rawCar
+            : 'Toyota Camry');
+    final rawPlate = driver?.carPlate;
+    final displayPlate = isBus
+        ? (isBusName && rawPlate != null && rawPlate.trim().isNotEmpty
+            ? rawPlate
+            : '7841HX-7')
+        : (rawPlate != null && rawPlate.trim().isNotEmpty
+            ? rawPlate
+            : '7777 AA-7');
 
     return Container(
       width: double.infinity,
@@ -1946,8 +2005,8 @@ class _DriverTripDetailsScreenState
                     fallbackRating: driver?.ratingAvg ?? 5.0,
                     fallbackReviewsCount: driver?.reviewsCount ?? 0,
                     fallbackAvatarUrl: driver?.avatarUrl,
-                    fallbackCarModel: vehicleModel,
-                    fallbackCarPlate: driver?.carPlate ?? '7777 АА-7',
+                    fallbackCarModel: displayModel,
+                    fallbackCarPlate: displayPlate,
                     isDriver: true,
                     isBus: isBus,
                   ),
@@ -2031,7 +2090,7 @@ class _DriverTripDetailsScreenState
           AppVehiclePhoto(
             height: 165,
             borderRadius: const BorderRadius.all(Radius.circular(10)),
-            modelName: vehicleModel,
+            modelName: displayModel,
             isBus: isBus,
           ),
           const SizedBox(height: 12),
@@ -2039,20 +2098,25 @@ class _DriverTripDetailsScreenState
           // Vehicle model & License plate
           Row(
             children: [
-              const Icon(
-                Icons.directions_bus_outlined,
+              Icon(
+                isBus
+                    ? Icons.directions_bus_outlined
+                    : Icons.directions_car_outlined,
                 size: 16,
-                color: Color(0xFF0C0C0C),
+                color: const Color(0xFF0C0C0C),
               ),
               const SizedBox(width: 4),
-              const Text(
-                'Solaris StarLiner',
-                style: TextStyle(
-                  color: Color(0xFF0C0C0C),
-                  fontSize: 15,
-                  fontFamily: 'Gilroy',
-                  fontWeight: FontWeight.w400,
-                  height: 1.33,
+              Flexible(
+                child: Text(
+                  displayModel,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFF0C0C0C),
+                    fontSize: 15,
+                    fontFamily: 'Gilroy',
+                    fontWeight: FontWeight.w400,
+                    height: 1.33,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -2066,9 +2130,9 @@ class _DriverTripDetailsScreenState
                   ),
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: const Text(
-                  '7841HX-7',
-                  style: TextStyle(
+                child: Text(
+                  displayPlate,
+                  style: const TextStyle(
                     color: Color(0xFF0C0C0C),
                     fontSize: 15,
                     fontFamily: 'Gilroy',
@@ -2086,6 +2150,13 @@ class _DriverTripDetailsScreenState
 
   // MARK: - Card 4: Price Summary
   Widget _buildFullPriceCard() {
+    final price = widget.tripItem?.priceRub ??
+        (widget.draft.basePrice > 0 ? widget.draft.basePrice.round() : 600);
+    final minBoarding = widget.tripItem?.boardingMinPriceRub ??
+        (widget.draft.boardingMinPrice > 0
+            ? widget.draft.boardingMinPrice.round()
+            : 0);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -2093,12 +2164,12 @@ class _DriverTripDetailsScreenState
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: const Column(
+      child: Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
+              const Text(
                 'Стоимость поездки',
                 style: TextStyle(
                   color: Color(0xFF0C0C0C),
@@ -2108,8 +2179,8 @@ class _DriverTripDetailsScreenState
                 ),
               ),
               Text(
-                '1200 ₽',
-                style: TextStyle(
+                '$price ₽',
+                style: const TextStyle(
                   color: Color(0xFF0C0C0C),
                   fontSize: 15,
                   fontFamily: 'Gilroy',
@@ -2118,30 +2189,32 @@ class _DriverTripDetailsScreenState
               ),
             ],
           ),
-          SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Между остановками',
-                style: TextStyle(
-                  color: Color(0xFF0C0C0C),
-                  fontSize: 15,
-                  fontFamily: 'Gilroy',
-                  fontWeight: FontWeight.w400,
+          if (minBoarding > 0) ...[
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Минимальная стоимость посадки',
+                  style: TextStyle(
+                    color: Color(0xFF0C0C0C),
+                    fontSize: 15,
+                    fontFamily: 'Gilroy',
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
-              ),
-              Text(
-                '400 ₽',
-                style: TextStyle(
-                  color: Color(0xFF0C0C0C),
-                  fontSize: 15,
-                  fontFamily: 'Gilroy',
-                  fontWeight: FontWeight.w600,
+                Text(
+                  '$minBoarding ₽',
+                  style: const TextStyle(
+                    color: Color(0xFF0C0C0C),
+                    fontSize: 15,
+                    fontFamily: 'Gilroy',
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );

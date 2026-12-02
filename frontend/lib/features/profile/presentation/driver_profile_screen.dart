@@ -104,7 +104,7 @@ class DriverProfileScreen extends ConsumerWidget {
           Expanded(
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.only(top: 16, bottom: 24),
+              padding: const EdgeInsets.only(top: 16, bottom: 120),
               child: Column(
                 children: [
                   // Avatar (96x96)

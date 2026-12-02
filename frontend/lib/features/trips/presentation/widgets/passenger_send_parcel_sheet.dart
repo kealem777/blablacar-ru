@@ -387,7 +387,7 @@ class _PassengerSendParcelSheetState extends State<_PassengerSendParcelSheet> {
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
-                  'Откликнуться на заказ',
+                  'Отправка посылки',
                   style: TextStyle(
                     color: Color(0xFF0C0C0C),
                     fontSize: 17,
@@ -757,9 +757,11 @@ class _PassengerSendParcelSheetState extends State<_PassengerSendParcelSheet> {
                         decoration: BoxDecoration(
                           color: _withoutPassenger
                               ? const Color(0xFF1EB74D)
-                              : Colors.transparent,
+                              : const Color(0xFFE4E5E6),
                           border: Border.all(
-                            color: const Color(0xFF1EB74D),
+                            color: _withoutPassenger
+                                ? const Color(0xFF1EB74D)
+                                : const Color(0xFFD5D7DB),
                             width: 1.5,
                           ),
                           borderRadius: BorderRadius.circular(75),
@@ -770,10 +772,8 @@ class _PassengerSendParcelSheetState extends State<_PassengerSendParcelSheet> {
                         child: Container(
                           width: 17,
                           height: 17,
-                          decoration: BoxDecoration(
-                            color: _withoutPassenger
-                                ? Colors.white
-                                : const Color(0xFF1EB74D),
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
                             shape: BoxShape.circle,
                           ),
                         ),

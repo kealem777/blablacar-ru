@@ -19,7 +19,7 @@ class BlaBlaCarApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Путь (БЛАБЛАКАР.РУ)',
+      title: 'Путь — попутчики и посылки',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       home: const _SessionBootstrapScreen(),

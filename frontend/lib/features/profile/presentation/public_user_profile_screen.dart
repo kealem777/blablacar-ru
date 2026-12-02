@@ -73,8 +73,12 @@ class _PublicUserProfileScreenState
     final ratingText =
         AppUser.formatRatingDisplay(ratingAvg, reviewsCount);
     final tripsCount = _remoteUser?.completedTripsCount ?? 0;
-    final carModel = _remoteUser?.carModel ?? widget.fallbackCarModel;
-    final carPlate = _remoteUser?.carPlate ?? widget.fallbackCarPlate;
+    final carModel = widget.isBus
+        ? widget.fallbackCarModel
+        : (_remoteUser?.carModel ?? widget.fallbackCarModel);
+    final carPlate = widget.isBus
+        ? widget.fallbackCarPlate
+        : (_remoteUser?.carPlate ?? widget.fallbackCarPlate);
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
     return Scaffold(

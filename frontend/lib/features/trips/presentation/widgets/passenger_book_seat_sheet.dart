@@ -66,6 +66,18 @@ class _PassengerBookSeatSheetState extends State<_PassengerBookSeatSheet> {
   int get _maxPassengers =>
       widget.trip.availableSeats > 0 ? widget.trip.availableSeats : 1;
 
+  int get _luggageFee => widget.trip.luggagePrice ?? 150;
+  int get _petsFee => widget.trip.petsPrice ?? 150;
+  int get _childSeatFee => widget.trip.childSeatPrice ?? 150;
+
+  int get _extrasTotal =>
+      (_childSeat && widget.trip.hasChildSeat ? _childSeatFee : 0) +
+      (_luggage && widget.trip.allowsLuggage ? _luggageFee : 0) +
+      (_pets && widget.trip.allowsPets ? _petsFee : 0);
+
+  int get _totalPrice =>
+      (widget.trip.totalPrice.round() * _passengersCount) + _extrasTotal;
+
   @override
   Widget build(BuildContext context) {
     final screenHeight = MediaQuery.of(context).size.height;
@@ -107,7 +119,7 @@ class _PassengerBookSeatSheetState extends State<_PassengerBookSeatSheet> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Откликнуться на заказ',
+                'Бронирование места',
                 style: TextStyle(
                   color: Color(0xFF0C0C0C),
                   fontSize: 17,
@@ -123,7 +135,7 @@ class _PassengerBookSeatSheetState extends State<_PassengerBookSeatSheet> {
           Flexible(
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.only(bottom: 28),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -218,61 +230,72 @@ class _PassengerBookSeatSheetState extends State<_PassengerBookSeatSheet> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Section: Доп. услуги
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: Text(
-                      'Доп. услуги',
-                      style: TextStyle(
-                        color: Color(0xFF0C0C0C),
-                        fontSize: 13,
-                        fontFamily: 'Gilroy',
-                        fontWeight: FontWeight.w600,
-                        height: 1.38,
+                  // Section: Доп. услуги (показываем только доступные для этого рейса)
+                  if (widget.trip.hasChildSeat ||
+                      widget.trip.allowsLuggage ||
+                      widget.trip.allowsPets) ...[
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
+                        'Доп. услуги',
+                        style: TextStyle(
+                          color: Color(0xFF0C0C0C),
+                          fontSize: 13,
+                          fontFamily: 'Gilroy',
+                          fontWeight: FontWeight.w600,
+                          height: 1.38,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        children: [
+                          if (widget.trip.hasChildSeat)
+                            _buildServiceSwitchRow(
+                              icon: Icons.child_care_rounded,
+                              title: 'Детское кресло',
+                              subtitle: 'Бустер или автокресло',
+                              price: _childSeatFee,
+                              value: _childSeat,
+                              onChanged: (v) => setState(() => _childSeat = v),
+                              showDivider: widget.trip.allowsLuggage ||
+                                  widget.trip.allowsPets,
+                            ),
+                          if (widget.trip.allowsLuggage)
+                            _buildServiceSwitchRow(
+                              icon: Icons.work_rounded,
+                              title: 'Багаж',
+                              subtitle: 'Большой чемодан',
+                              price: _luggageFee,
+                              value: _luggage,
+                              onChanged: (v) => setState(() => _luggage = v),
+                              showDivider: widget.trip.allowsPets,
+                            ),
+                          if (widget.trip.allowsPets)
+                            _buildServiceSwitchRow(
+                              icon: Icons.pets_rounded,
+                              title: 'Животные',
+                              subtitle: 'В переноске или на коленях',
+                              price: _petsFee,
+                              value: _pets,
+                              onChanged: (v) => setState(() => _pets = v),
+                              showDivider: false,
+                            ),
+                        ],
+                      ),
                     ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      children: [
-                        _buildServiceSwitchRow(
-                          icon: Icons.child_care_rounded,
-                          title: 'Детское кресло',
-                          subtitle: 'Детское кресло',
-                          value: _childSeat,
-                          onChanged: (v) => setState(() => _childSeat = v),
-                          showDivider: true,
-                        ),
-                        _buildServiceSwitchRow(
-                          icon: Icons.work_rounded,
-                          title: 'Багаж',
-                          subtitle: 'Большой чемодан',
-                          value: _luggage,
-                          onChanged: (v) => setState(() => _luggage = v),
-                          showDivider: true,
-                        ),
-                        _buildServiceSwitchRow(
-                          icon: Icons.pets_rounded,
-                          title: 'Животные',
-                          subtitle: 'В переноске или на коленях',
-                          value: _pets,
-                          onChanged: (v) => setState(() => _pets = v),
-                          showDivider: false,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
+                    const SizedBox(height: 14),
+                  ],
 
                   // Passenger Counter Card
                   Container(
@@ -330,6 +353,94 @@ class _PassengerBookSeatSheetState extends State<_PassengerBookSeatSheet> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 14),
+
+                  // Total summary card
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Места ($_passengersCount × ${widget.trip.totalPrice.round()} ₽)',
+                              style: const TextStyle(
+                                color: Color(0xFF61636B),
+                                fontSize: 14,
+                                fontFamily: 'Gilroy',
+                              ),
+                            ),
+                            Text(
+                              '${widget.trip.totalPrice.round() * _passengersCount} ₽',
+                              style: const TextStyle(
+                                color: Color(0xFF0C0C0C),
+                                fontSize: 14,
+                                fontFamily: 'Gilroy',
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_extrasTotal > 0) ...[
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Доп. услуги',
+                                style: TextStyle(
+                                  color: Color(0xFF61636B),
+                                  fontSize: 14,
+                                  fontFamily: 'Gilroy',
+                                ),
+                              ),
+                              Text(
+                                '+$_extrasTotal ₽',
+                                style: const TextStyle(
+                                  color: Color(0xFF0C0C0C),
+                                  fontSize: 14,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 10),
+                        const Divider(height: 1, color: Color(0xFFE4E5E6)),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Итого',
+                              style: TextStyle(
+                                color: Color(0xFF0C0C0C),
+                                fontSize: 16,
+                                fontFamily: 'Gilroy',
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '$_totalPrice ₽',
+                              style: const TextStyle(
+                                color: Color(0xFF1EB74D),
+                                fontSize: 17,
+                                fontFamily: 'Gilroy',
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -347,9 +458,9 @@ class _PassengerBookSeatSheetState extends State<_PassengerBookSeatSheet> {
                     PassengerSeatBookingResult(
                       pickupPoint: _allPoints[_pickupIndex],
                       dropoffPoint: _allPoints[_dropoffIndex],
-                      childSeat: _childSeat,
-                      luggage: _luggage,
-                      pets: _pets,
+                      childSeat: _childSeat && widget.trip.hasChildSeat,
+                      luggage: _luggage && widget.trip.allowsLuggage,
+                      pets: _pets && widget.trip.allowsPets,
                       passengersCount: _passengersCount,
                     ),
                   );
@@ -362,9 +473,9 @@ class _PassengerBookSeatSheetState extends State<_PassengerBookSeatSheet> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text(
-                  'Отправить заявку',
-                  style: TextStyle(
+                child: Text(
+                  'Отправить заявку • $_totalPrice ₽',
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 15,
                     fontFamily: 'Gilroy',
@@ -434,6 +545,7 @@ class _PassengerBookSeatSheetState extends State<_PassengerBookSeatSheet> {
     required IconData icon,
     required String title,
     required String subtitle,
+    required int price,
     required bool value,
     required ValueChanged<bool> onChanged,
     required bool showDivider,
@@ -478,7 +590,16 @@ class _PassengerBookSeatSheetState extends State<_PassengerBookSeatSheet> {
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          Text(
+            '+$price ₽',
+            style: const TextStyle(
+              color: Color(0xFF0C0C0C),
+              fontSize: 14,
+              fontFamily: 'Gilroy',
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 10),
           GestureDetector(
             onTap: () => onChanged(!value),
             child: AnimatedContainer(
@@ -489,9 +610,11 @@ class _PassengerBookSeatSheetState extends State<_PassengerBookSeatSheet> {
               decoration: BoxDecoration(
                 color: value
                     ? const Color(0xFF1EB74D)
-                    : const Color(0xFFF7F7F8),
+                    : const Color(0xFFE4E5E6),
                 border: Border.all(
-                  color: const Color(0xFF1EB74D),
+                  color: value
+                      ? const Color(0xFF1EB74D)
+                      : const Color(0xFFD5D7DB),
                   width: 1.5,
                 ),
                 borderRadius: BorderRadius.circular(75),
@@ -500,8 +623,8 @@ class _PassengerBookSeatSheetState extends State<_PassengerBookSeatSheet> {
               child: Container(
                 width: 17,
                 height: 17,
-                decoration: BoxDecoration(
-                  color: value ? Colors.white : const Color(0xFF1EB74D),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
                   shape: BoxShape.circle,
                 ),
               ),

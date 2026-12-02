@@ -454,11 +454,16 @@ class _PassengerTripsScreenState extends ConsumerState<PassengerTripsScreen> {
       return t;
     }).toList();
 
-    // Ranking per Spec 3: highest driver rating first, then closest departure
+    // Ranking per Spec 3: highest driver rating first, then closest geolocated departure
     final sorted = List<PassengerTripOffer>.from(withGeo)
       ..sort((a, b) {
         final rCmp = b.driverRating.compareTo(a.driverRating);
         if (rCmp != 0) return rCmp;
+        if (userPos != null) {
+          final aHasGeo = a.fromCoords != null;
+          final bHasGeo = b.fromCoords != null;
+          if (aHasGeo != bHasGeo) return aHasGeo ? -1 : 1;
+        }
         return a.distanceKm.compareTo(b.distanceKm);
       });
 
@@ -1043,6 +1048,9 @@ class PassengerTripOffer {
       allowsLuggage: item.allowsLuggage,
       allowsPets: item.allowsPets,
       hasChildSeat: item.hasChildSeat,
+      luggagePrice: item.allowsLuggage ? 150 : null,
+      petsPrice: item.allowsPets ? 150 : null,
+      childSeatPrice: item.hasChildSeat ? 150 : null,
       parcelSizes: item.allowsParcel ? item.parcelSizes : const [],
       vehicleName: resolvedVehicle,
       vehiclePlate: resolvedPlate,
@@ -1359,20 +1367,22 @@ class _PassengerFilterBottomSheetState
                 ),
               ),
               GestureDetector(
-                onTap: _hasText
+                onTap: _canApply
                     ? () {
                         _fromController.clear();
                         _toController.clear();
-                        setState(() {
-                          _selectedDate = null;
-                          _selectedSeats = null;
-                        });
+                        Navigator.of(context).pop((
+                          from: '',
+                          to: '',
+                          date: null,
+                          seats: null,
+                        ));
                       }
                     : null,
                 child: Text(
                   'Сбросить',
                   style: TextStyle(
-                    color: _hasText
+                    color: _canApply
                         ? const Color(0xFFFF383C)
                         : const Color(0xFFCACBCE),
                     fontSize: 13,

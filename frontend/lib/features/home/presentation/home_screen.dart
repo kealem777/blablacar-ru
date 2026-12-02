@@ -155,15 +155,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         body: IndexedStack(
           index: _currentIndex,
           children: [
-            // Tab 0: Поездки (Passenger search / Driver trips feed)
-            isDriver
-                ? const DriverMyOrdersScreen(showBottomNav: false)
-                : const SafeArea(
-                    bottom: false,
-                    child: PassengerTripsScreen(
-                      showBottomNav: false,
-                    ),
-                  ),
+            // Tab 0: Поездки (каталог поездок)
+            const SafeArea(
+              bottom: false,
+              child: PassengerTripsScreen(
+                showBottomNav: false,
+              ),
+            ),
 
             // Tab 1: Мои заказы
             isDriver

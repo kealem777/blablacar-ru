@@ -80,7 +80,7 @@ class TermsOfUseScreen extends StatelessWidget {
               // Scrollable Legal Content
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -152,7 +152,7 @@ class TermsOfUseScreen extends StatelessWidget {
                       _buildSection(
                         title: '10. Контактная информация',
                         body:
-                            'Служба поддержки сервиса «Путь»: support@blablacar.ru\nТелефон горячей линии: 8 (800) 555-35-35',
+                            'Служба поддержки сервиса «Путь»: support@put-app.ru\nТелефон горячей линии: 8 (800) 200-45-10',
                       ),
 
                       const SizedBox(height: 24),

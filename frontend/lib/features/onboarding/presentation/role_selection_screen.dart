@@ -124,7 +124,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                           const SizedBox(
                             width: double.infinity,
                             child: Text(
-                              'От чего лица вы хотите\nсоздать поездку?',
+                              'От чьего лица вы хотите\nпользоваться сервисом?',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: Color(0xFF0C0C0C),

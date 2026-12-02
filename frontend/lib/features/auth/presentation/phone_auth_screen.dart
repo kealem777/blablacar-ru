@@ -366,9 +366,12 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text(
+                        : Text(
                             'Получить код',
                             style: TextStyle(
+                              color: (_isPhoneValid && _agreedToTerms)
+                                  ? Colors.white
+                                  : const Color(0xFF95969C),
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
                             ),

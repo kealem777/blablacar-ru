@@ -124,3 +124,10 @@
 - [x] Применена миграция `backend/db/003_scale_tables.sql` в живую Supabase (`kolizyyiehiqyjgtzrcb`, 12 таблиц с RLS)
 - [x] Созданы REST API маршруты `backend/src/routes/profile_extras.routes.ts` (`/vehicles`, `/saved-routes`, `/complaints`, `/notifications`, `/payment-methods`, `/chats`)
 - [x] Подключены экраны Flutter (`SavedRoutesScreen`, `ComplaintsScreen`, `NotificationsSettingsScreen`, `PaymentMethodsScreen`, `DriverVehiclesScreen`) через `ProfileExtrasRepository` (без передачи полного PAN карты)
+
+## 2026-12-02 — v1.0.7 (Дизайн Figma, шрифт Gilroy, фото авто, доп. услуги при брони и фикс багов)
+- [x] Восстановлены и защищены от перезаписи канонические персонажи ТЗ в Supabase (`004_restore_seed_characters.sql` + `users.service.ts`: Анастасия Смирнова, Виктор Орлов, Алексей Морозов, Саратов)
+- [x] Встроен кириллический геометрический шрифт `Gilroy` (400/500/600/700) в `pubspec.yaml` и `AppTheme.lightTheme`
+- [x] Исправлены фото `Lada Largus` (`car_largus_green.png`), `Solaris StarLiner` (`vehicle_bus_solaris.png`), мужские/женские аватары в `app_media.dart` и живые данные в `DriverTripDetailsScreen` / `PublicUserProfileScreen`
+- [x] Реализована полноценная шторка «Бронирование места» с доступными доп. услугами (`+150 ₽`), исправленным серым OFF-тумблером и живым расчётом `Итого`
+- [x] Исправлены вкладка «Поездки» в режиме водителя, отступы на экране «Условия использования» и в профилях, контраст белых кнопок, опечатка в выборе роли и переход существующих пользователей мимо пустого профиля

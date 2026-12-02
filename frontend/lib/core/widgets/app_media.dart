@@ -8,26 +8,53 @@ String resolveAvatarAsset(String name) {
   if (lower.contains('виктор')) {
     return 'assets/images/avatar_viktor.png';
   }
-  if (lower.contains('алексей') ||
-      lower.contains('дмитрий') ||
-      lower.contains('александр') ||
-      lower.contains('иван') ||
-      lower.contains('сергей') ||
-      lower.contains('михаил')) {
-    return 'assets/images/avatar_alexey.png';
+  const femalePrefixes = [
+    'анастаси',
+    'мария',
+    'анна',
+    'елен',
+    'ольг',
+    'натал',
+    'екатерин',
+    'светлан',
+    'татьян',
+    'ирин',
+    'юли',
+    'дарь',
+    'полин',
+    'ксен',
+    'виктори',
+    'алин',
+    'софи',
+  ];
+  for (final prefix in femalePrefixes) {
+    if (lower.contains(prefix)) {
+      return 'assets/images/avatar_anastasia.png';
+    }
   }
-  return 'assets/images/avatar_anastasia.png';
+  return 'assets/images/avatar_alexey.png';
 }
 
-/// Возвращает путь к фото автомобиля из макетов Figma.
+/// Возвращает путь к фото автомобиля или автобуса из макетов Figma.
 String resolveVehicleAsset({String? modelName, bool isBus = false}) {
+  final lower = (modelName ?? '').trim().toLowerCase();
   if (isBus ||
-      (modelName != null &&
-          (modelName.toLowerCase().contains('автобус') ||
-              modelName.toLowerCase().contains('gazelle') ||
-              modelName.toLowerCase().contains('solaris') ||
-              modelName.toLowerCase().contains('sprinter')))) {
+      lower.contains('автобус') ||
+      lower.contains('bus') ||
+      lower.contains('solaris') ||
+      lower.contains('starliner') ||
+      lower.contains('gazelle') ||
+      lower.contains('sprinter') ||
+      lower.contains('паз') ||
+      lower.contains('yutong') ||
+      lower.contains('higer')) {
     return 'assets/images/vehicle_bus_solaris.png';
+  }
+  if (lower.contains('largus') ||
+      lower.contains('ларгус') ||
+      lower.contains('lada') ||
+      lower.contains('лада')) {
+    return 'assets/images/car_largus_green.png';
   }
   return 'assets/images/vehicle_camry.png';
 }
@@ -117,17 +144,28 @@ class AppVehiclePhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final assetPath = resolveVehicleAsset(modelName: modelName, isBus: isBus);
+    final isLargus = assetPath == 'assets/images/car_largus_green.png';
+
     return ClipRRect(
       borderRadius: borderRadius,
-      child: SizedBox(
+      child: Container(
         width: double.infinity,
         height: height,
+        color: isLargus ? const Color(0xFFF7F7F8) : null,
         child: memoryBytes != null
             ? Image.memory(memoryBytes!, fit: BoxFit.cover)
-            : Image.asset(
-                assetPath,
-                fit: isBus ? BoxFit.contain : BoxFit.cover,
-              ),
+            : isLargus
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    child: Image.asset(
+                      assetPath,
+                      fit: BoxFit.contain,
+                    ),
+                  )
+                : Image.asset(
+                    assetPath,
+                    fit: BoxFit.cover,
+                  ),
       ),
     );
   }

@@ -110,7 +110,7 @@ class _SmsVerificationScreenState extends ConsumerState<SmsVerificationScreen> {
           ? UserTripRole.driver
           : (widget.isLoginFlow ? UserTripRole.passenger : widget.role);
 
-      if (widget.isLoginFlow && !result.isNewUser && hasProfileName) {
+      if (!result.isNewUser && hasProfileName) {
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(
@@ -435,15 +435,16 @@ class _SmsVerificationScreenState extends ConsumerState<SmsVerificationScreen> {
                       ),
 
                       // Test mode hint (no external SMS service)
-                      const SizedBox(height: 12),
-                      GestureDetector(
-                        onTap: _quickFillTestCode,
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _isVerifying ? null : _quickFillTestCode,
                         child: const Text(
                           'Тестовый режим: код 111111',
                           style: TextStyle(
                             color: Color(0xFF1EB74D),
                             fontSize: 13,
-                            fontWeight: FontWeight.w500,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w600,
                             height: 1.38,
                           ),
                         ),
@@ -575,8 +576,12 @@ class _SmsVerificationScreenState extends ConsumerState<SmsVerificationScreen> {
                           )
                         : Text(
                             widget.isLoginFlow ? 'Вход' : 'Далее',
-                            style: const TextStyle(
+                            style: TextStyle(
+                              color: (_isCodeComplete && !_hasError)
+                                  ? Colors.white
+                                  : const Color(0x7F0C0C0C),
                               fontSize: 15,
+                              fontFamily: 'Gilroy',
                               fontWeight: FontWeight.w600,
                               height: 1.33,
                             ),
