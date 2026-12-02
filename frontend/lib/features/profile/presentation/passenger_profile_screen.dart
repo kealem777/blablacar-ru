@@ -329,6 +329,19 @@ class PassengerProfileScreen extends ConsumerWidget {
                                 ),
                               ),
                     ),
+                    const SizedBox(height: 10),
+                    _buildMenuTile(
+                      context,
+                      iconKind: FigmaIconKind.smartphone,
+                      title: 'О приложении',
+                      subtitle: 'Версия, информация',
+                      onTap: onAboutAppTap ??
+                          () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const AboutAppScreen(),
+                                ),
+                              ),
+                    ),
                     const SizedBox(height: 16),
 
                     // Logout button

@@ -54,7 +54,7 @@ String resolveVehicleAsset({String? modelName, bool isBus = false}) {
       lower.contains('ларгус') ||
       lower.contains('lada') ||
       lower.contains('лада')) {
-    return 'assets/images/car_largus_green.png';
+    return 'assets/images/car_largus_white.png';
   }
   return 'assets/images/vehicle_camry.png';
 }
@@ -144,7 +144,7 @@ class AppVehiclePhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final assetPath = resolveVehicleAsset(modelName: modelName, isBus: isBus);
-    final isLargus = assetPath == 'assets/images/car_largus_green.png';
+    final isLargus = assetPath == 'assets/images/car_largus_white.png';
 
     return ClipRRect(
       borderRadius: borderRadius,

@@ -470,102 +470,27 @@ class _DriverCreateTripStep5ScreenState
     );
   }
 
-  // Trunk illustration representing open car rear hatchback with box
+  // Trunk photo asset representing open hatchback with S/M/L parcel
   Widget _buildTrunkIllustration(ParcelSize size) {
-    double boxWidth = 14;
-    double boxHeight = 12;
-    if (size == ParcelSize.m) {
-      boxWidth = 18;
-      boxHeight = 16;
-    } else if (size == ParcelSize.l) {
-      boxWidth = 24;
-      boxHeight = 20;
-    }
+    final assetPath = switch (size) {
+      ParcelSize.s => 'assets/images/parcel_trunk_s.png',
+      ParcelSize.m => 'assets/images/parcel_trunk_m.png',
+      ParcelSize.l => 'assets/images/parcel_trunk_l.png',
+    };
 
     return Container(
-      width: 44,
-      height: 44,
+      width: 42,
+      height: 42,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: const Color(0xFFF7F7F8),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE4E5E6), width: 1),
       ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // Rear car body outline
-          Positioned(
-            top: 6,
-            child: Container(
-              width: 32,
-              height: 30,
-              decoration: BoxDecoration(
-                color: const Color(0xFF2C3E50),
-                borderRadius: BorderRadius.circular(5),
-              ),
-            ),
-          ),
-          // Open hatch inner cavity
-          Positioned(
-            top: 10,
-            child: Container(
-              width: 26,
-              height: 24,
-              decoration: BoxDecoration(
-                color: const Color(0xFF1A1A1A),
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-          ),
-          // Tail lights
-          Positioned(
-            left: 7,
-            top: 22,
-            child: Container(
-              width: 4,
-              height: 8,
-              decoration: BoxDecoration(
-                color: Colors.redAccent,
-                borderRadius: BorderRadius.circular(1),
-              ),
-            ),
-          ),
-          Positioned(
-            right: 7,
-            top: 22,
-            child: Container(
-              width: 4,
-              height: 8,
-              decoration: BoxDecoration(
-                color: Colors.redAccent,
-                borderRadius: BorderRadius.circular(1),
-              ),
-            ),
-          ),
-          // Brown parcel box inside trunk
-          Positioned(
-            bottom: 11,
-            child: Container(
-              width: boxWidth,
-              height: boxHeight,
-              decoration: BoxDecoration(
-                color: const Color(0xFFD2A679),
-                borderRadius: BorderRadius.circular(2),
-                border: Border.all(
-                  color: const Color(0xFF8B5A2B),
-                  width: 0.8,
-                ),
-              ),
-              child: Center(
-                child: Container(
-                  width: 3,
-                  height: boxHeight,
-                  color: const Color(0xFFC49A6C),
-                ),
-              ),
-            ),
-          ),
-        ],
+      child: Image.asset(
+        assetPath,
+        width: 42,
+        height: 42,
+        fit: BoxFit.cover,
       ),
     );
   }

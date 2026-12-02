@@ -30,7 +30,7 @@ class DriverMyOrdersScreen extends ConsumerStatefulWidget {
 }
 
 class _DriverMyOrdersScreenState extends ConsumerState<DriverMyOrdersScreen> {
-  int _selectedTab = 0; // 0: Активные, 1: Завершенные, 2: Отмененные
+  int _selectedTab = 0; // 0: Активные, 1: Завершенные
   late bool _showToast;
 
   @override
@@ -83,7 +83,7 @@ class _DriverMyOrdersScreenState extends ConsumerState<DriverMyOrdersScreen> {
     if (!mounted) return;
     if (result == 'cancelled') {
       setState(() {
-        _selectedTab = 2;
+        _selectedTab = 1;
         _showToast = false;
       });
     } else if (result == true) {
@@ -162,10 +162,8 @@ class _DriverMyOrdersScreenState extends ConsumerState<DriverMyOrdersScreen> {
                                 return t.status == 'scheduled' ||
                                     t.status == 'in_progress';
                               }
-                              if (_selectedTab == 1) {
-                                return t.status == 'completed';
-                              }
-                              return t.status == 'cancelled';
+                              return t.status == 'completed' ||
+                                  t.status == 'cancelled';
                             }).toList();
 
                             return RefreshIndicator(
@@ -278,7 +276,6 @@ class _DriverMyOrdersScreenState extends ConsumerState<DriverMyOrdersScreen> {
         children: [
           _buildSegmentTab(index: 0, label: 'Активные'),
           _buildSegmentTab(index: 1, label: 'Завершенные'),
-          _buildSegmentTab(index: 2, label: 'Отмененные'),
         ],
       ),
     );
@@ -293,11 +290,7 @@ class _DriverMyOrdersScreenState extends ConsumerState<DriverMyOrdersScreen> {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: selected
-                ? (index == 2
-                    ? const Color(0xFFEB4244)
-                    : const Color(0xFF1EB74D))
-                : Colors.transparent,
+            color: selected ? const Color(0xFF1EB74D) : Colors.transparent,
             borderRadius: BorderRadius.circular(4),
           ),
           child: Center(

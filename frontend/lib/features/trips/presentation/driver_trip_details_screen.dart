@@ -46,6 +46,7 @@ class _DriverTripDetailsScreenState
   bool _stopsExpanded = true;
   bool _showMenu = false;
   bool _passengerIntakeClosed = false;
+  int _savedAvailableSeatsBeforeClose = 0;
   bool _showSavedToast = false;
   String _toastMessage = 'Изменения сохранены';
   late int _totalSeats;
@@ -65,6 +66,122 @@ class _DriverTripDetailsScreenState
 
   bool get _canEditTrip =>
       !widget.isCompleted && widget.bookedPassengersCount == 0;
+
+  void _showTransferPassengersSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFFF1F2F3),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 43,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCACBCE),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Передать пассажиров',
+                style: TextStyle(
+                  color: Color(0xFF0C0C0C),
+                  fontSize: 18,
+                  fontFamily: 'Gilroy',
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                widget.bookedPassengersCount > 0
+                    ? 'Выберите передачу ${widget.bookedPassengersCount} забронированных пассажиров свободному водителю на этом маршруте.'
+                    : 'Заявка на передачу пассажиров будет отправлена доступным водителям на этом же маршруте.',
+                style: const TextStyle(
+                  color: Color(0xFF61636B),
+                  fontSize: 14,
+                  fontFamily: 'Gilroy',
+                  height: 1.38,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 46,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF1EB74D),
+                          side: const BorderSide(color: Color(0xFF1EB74D)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text(
+                          'Отмена',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: SizedBox(
+                      height: 46,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Запрос на передачу пассажиров отправлен'),
+                              backgroundColor: Color(0xFF1EB74D),
+                            ),
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1EB74D),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text(
+                          'Передать',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   void _openEditTrip() async {
     setState(() => _showMenu = false);
@@ -499,7 +616,7 @@ class _DriverTripDetailsScreenState
                           ? 'Поездка отменена. Водитель заблокирован на 30 дней (2 отмены за 30 дней).'
                           : hasPassengers
                               ? 'Поездка отменена. Вынесено предупреждение о нарушении правил сообщества.'
-                              : 'Поездка отменена и перенесена в «Отмененные»',
+                              : 'Поездка отменена и перенесена в «Завершенные»',
                     ),
                     backgroundColor: const Color(0xFFEB4244),
                   ),
@@ -735,7 +852,7 @@ class _DriverTripDetailsScreenState
                                       style: TextStyle(
                                         color: Color(0xFF0C0C0C),
                                         fontSize: 17,
-                                        fontFamily: 'Inter',
+                                        fontFamily: 'Gilroy',
                                         fontWeight: FontWeight.w400,
                                         height: 1.29,
                                       ),
@@ -778,7 +895,7 @@ class _DriverTripDetailsScreenState
                                             ? const Color(0xFF0C0C0C)
                                             : const Color(0xFF95969C),
                                         fontSize: 17,
-                                        fontFamily: 'Inter',
+                                        fontFamily: 'Gilroy',
                                         fontWeight: FontWeight.w400,
                                         height: 1.29,
                                       ),
@@ -789,67 +906,81 @@ class _DriverTripDetailsScreenState
                             ),
                           ),
 
-                          // 3. Передать пассажиров (shown when passengers exist)
-                          if (widget.bookedPassengersCount > 0)
-                            InkWell(
-                              onTap: () {
-                                setState(() => _showMenu = false);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                        'Запрос на передачу пассажиров другому водителю'),
-                                    backgroundColor: Color(0xFF1EB74D),
-                                  ),
-                                );
-                              },
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(12),
-                                decoration: const BoxDecoration(
-                                  border: Border(
-                                    bottom: BorderSide(
-                                      color: Color(0xFFE4E5E6),
-                                      width: 1,
-                                    ),
-                                  ),
-                                ),
-                                child: const Row(
-                                  children: [
-                                    Icon(
-                                      Icons.groups_rounded,
-                                      size: 18,
-                                      color: Color(0xFF0C0C0C),
-                                    ),
-                                    SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        'Передать пассажиров',
-                                        style: TextStyle(
-                                          color: Color(0xFF0C0C0C),
-                                          fontSize: 17,
-                                          fontFamily: 'Inter',
-                                          fontWeight: FontWeight.w400,
-                                          height: 1.29,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-
-                          // 4. Завершить приём пассажиров
+                          // 3. Передать пассажиров
                           InkWell(
                             onTap: () {
+                              setState(() => _showMenu = false);
+                              _showTransferPassengersSheet();
+                            },
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: const BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: Color(0xFFE4E5E6),
+                                    width: 1,
+                                  ),
+                                ),
+                              ),
+                              child: const Row(
+                                children: [
+                                  Icon(
+                                    Icons.groups_rounded,
+                                    size: 18,
+                                    color: Color(0xFF0C0C0C),
+                                  ),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Передать пассажиров',
+                                      style: TextStyle(
+                                        color: Color(0xFF0C0C0C),
+                                        fontSize: 17,
+                                        fontFamily: 'Gilroy',
+                                        fontWeight: FontWeight.w400,
+                                        height: 1.29,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          // 4. Завершить / Возобновить приём пассажиров
+                          InkWell(
+                            onTap: () {
+                              final closing = !_passengerIntakeClosed;
                               setState(() {
                                 _showMenu = false;
-                                _passengerIntakeClosed = true;
-                                _availableSeats = 0;
+                                if (closing) {
+                                  _savedAvailableSeatsBeforeClose =
+                                      _availableSeats > 0
+                                          ? _availableSeats
+                                          : (_totalSeats -
+                                                  widget.bookedPassengersCount)
+                                              .clamp(1, _totalSeats);
+                                  _passengerIntakeClosed = true;
+                                  _availableSeats = 0;
+                                } else {
+                                  _passengerIntakeClosed = false;
+                                  _availableSeats =
+                                      _savedAvailableSeatsBeforeClose > 0
+                                          ? _savedAvailableSeatsBeforeClose
+                                          : (_totalSeats -
+                                                  widget.bookedPassengersCount)
+                                              .clamp(1, _totalSeats);
+                                }
                               });
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Приём пассажиров завершён'),
-                                  backgroundColor: Color(0xFF1EB74D),
+                                SnackBar(
+                                  content: Text(
+                                    closing
+                                        ? 'Приём пассажиров завершён'
+                                        : 'Приём пассажиров возобновлён',
+                                  ),
+                                  backgroundColor: const Color(0xFF1EB74D),
                                 ),
                               );
                             },
@@ -859,22 +990,26 @@ class _DriverTripDetailsScreenState
                               child: Row(
                                 children: [
                                   Icon(
-                                    Icons.person_remove_rounded,
+                                    _passengerIntakeClosed
+                                        ? Icons.person_add_alt_1_rounded
+                                        : Icons.person_remove_rounded,
                                     size: 18,
                                     color: _passengerIntakeClosed
-                                        ? const Color(0xFF95969C)
+                                        ? const Color(0xFF1EB74D)
                                         : const Color(0xFF0C0C0C),
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      'Завершить приём пассажиров',
+                                      _passengerIntakeClosed
+                                          ? 'Возобновить приём пассажиров'
+                                          : 'Завершить приём пассажиров',
                                       style: TextStyle(
                                         color: _passengerIntakeClosed
-                                            ? const Color(0xFF95969C)
+                                            ? const Color(0xFF1EB74D)
                                             : const Color(0xFF0C0C0C),
                                         fontSize: 17,
-                                        fontFamily: 'Inter',
+                                        fontFamily: 'Gilroy',
                                         fontWeight: FontWeight.w400,
                                         height: 1.29,
                                       ),

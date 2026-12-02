@@ -198,12 +198,20 @@ class _PassengerSendParcelSheetState extends State<_PassengerSendParcelSheet> {
                               Container(
                                 width: 42,
                                 height: 42,
+                                clipBehavior: Clip.antiAlias,
                                 decoration: BoxDecoration(
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: CustomPaint(
-                                  painter: _TrunkParcelPainter(sizeCode: opt.code),
+                                child: Image.asset(
+                                  switch (opt.code) {
+                                    'S' => 'assets/images/parcel_trunk_s.png',
+                                    'M' => 'assets/images/parcel_trunk_m.png',
+                                    _ => 'assets/images/parcel_trunk_l.png',
+                                  },
+                                  width: 42,
+                                  height: 42,
+                                  fit: BoxFit.cover,
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -903,157 +911,4 @@ class _PassengerSendParcelSheetState extends State<_PassengerSendParcelSheet> {
     }
     return 'остановок';
   }
-}
-
-/// Vector illustration of a car trunk with a scaled parcel box (S / M / L)
-class _TrunkParcelPainter extends CustomPainter {
-  final String sizeCode;
-
-  const _TrunkParcelPainter({required this.sizeCode});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    // Ground shadow
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(w * 0.5, h * 0.90),
-        width: w * 0.72,
-        height: h * 0.08,
-      ),
-      Paint()..color = const Color(0x22000000),
-    );
-
-    // Rear wheels
-    final wheelPaint = Paint()..color = const Color(0xFF1F2124);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.14, h * 0.73, w * 0.12, h * 0.17),
-        const Radius.circular(2.5),
-      ),
-      wheelPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.74, h * 0.73, w * 0.12, h * 0.17),
-        const Radius.circular(2.5),
-      ),
-      wheelPaint,
-    );
-
-    // Car body rear silhouette (olive/green hatchback)
-    final bodyPaint = Paint()..color = const Color(0xFF4A6B2F);
-    final bodyPath = Path()
-      ..moveTo(w * 0.13, h * 0.78)
-      ..lineTo(w * 0.15, h * 0.42)
-      ..lineTo(w * 0.24, h * 0.22)
-      ..lineTo(w * 0.76, h * 0.22)
-      ..lineTo(w * 0.85, h * 0.42)
-      ..lineTo(w * 0.87, h * 0.78)
-      ..close();
-    canvas.drawPath(bodyPath, bodyPaint);
-
-    // Open tailgate lid lifted above
-    final lidPaint = Paint()..color = const Color(0xFF365022);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.22, h * 0.08, w * 0.56, h * 0.15),
-        const Radius.circular(3),
-      ),
-      lidPaint,
-    );
-    // Tailgate rear window strip
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.28, h * 0.11, w * 0.44, h * 0.08),
-        const Radius.circular(1.5),
-      ),
-      Paint()..color = const Color(0xFF1D241C),
-    );
-
-    // Dark interior trunk cavity
-    final cavityRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(w * 0.21, h * 0.28, w * 0.58, h * 0.42),
-      const Radius.circular(3),
-    );
-    canvas.drawRRect(cavityRect, Paint()..color = const Color(0xFF191B1E));
-
-    // Rear bumper & license plate bar
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.13, h * 0.71, w * 0.74, h * 0.09),
-        const Radius.circular(2.5),
-      ),
-      Paint()..color = const Color(0xFF33363A),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.39, h * 0.735, w * 0.22, h * 0.045),
-        const Radius.circular(1),
-      ),
-      Paint()..color = const Color(0xFFE9EAEC),
-    );
-
-    // Taillights
-    final tailLightPaint = Paint()..color = const Color(0xFFD93838);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.145, h * 0.46, w * 0.055, h * 0.17),
-        const Radius.circular(1.5),
-      ),
-      tailLightPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.80, h * 0.46, w * 0.055, h * 0.17),
-        const Radius.circular(1.5),
-      ),
-      tailLightPaint,
-    );
-
-    // Kraft cardboard parcel box scaled by S / M / L
-    late final double boxW;
-    late final double boxH;
-    switch (sizeCode) {
-      case 'S':
-        boxW = w * 0.20;
-        boxH = h * 0.14;
-        break;
-      case 'M':
-        boxW = w * 0.32;
-        boxH = h * 0.24;
-        break;
-      case 'L':
-      default:
-        boxW = w * 0.48;
-        boxH = h * 0.32;
-        break;
-    }
-
-    final boxLeft = (w - boxW) / 2;
-    final boxTop = h * 0.68 - boxH;
-    final boxRect = Rect.fromLTWH(boxLeft, boxTop, boxW, boxH);
-
-    // Box fill
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(boxRect, const Radius.circular(1.5)),
-      Paint()..color = const Color(0xFFCFA774),
-    );
-    // Box top shadow/flap line
-    canvas.drawRect(
-      Rect.fromLTWH(boxLeft, boxTop, boxW, boxH * 0.18),
-      Paint()..color = const Color(0xFFDFBC8E),
-    );
-    // Center packing tape
-    canvas.drawRect(
-      Rect.fromLTWH(w * 0.5 - boxW * 0.09, boxTop, boxW * 0.18, boxH * 0.42),
-      Paint()..color = const Color(0xFFA77E4F),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _TrunkParcelPainter oldDelegate) =>
-      oldDelegate.sizeCode != sizeCode;
 }
