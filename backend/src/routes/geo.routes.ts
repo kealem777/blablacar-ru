@@ -29,6 +29,7 @@ interface MapboxFeature {
   place_name?: string;
   place_name_ru?: string;
   center?: [number, number];
+  relevance?: number;
 }
 
 interface NominatimItem {
@@ -50,7 +51,7 @@ async function fetchMapboxSuggest(
   const url =
     `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json` +
     `?access_token=${encodeURIComponent(token)}` +
-    `&language=ru&country=ru,by,kz&types=place,locality,neighborhood,address,poi&limit=${limit}`;
+    `&language=ru&country=ru&autocomplete=true&types=place,locality,neighborhood,address,poi&limit=${limit}`;
 
   const resp = await fetch(url, { signal: AbortSignal.timeout(5000) });
   if (!resp.ok) return [];
@@ -59,6 +60,7 @@ async function fetchMapboxSuggest(
 
   const items: GeoSuggestionDto[] = [];
   for (const f of features) {
+    if (typeof f.relevance === 'number' && f.relevance < 0.85) continue;
     if (!f.id || !Array.isArray(f.center) || f.center.length < 2) continue;
     const lng = Number(f.center[0]);
     const lat = Number(f.center[1]);
@@ -89,15 +91,16 @@ async function fetchNominatimSuggest(
   q: string,
   limit: number
 ): Promise<GeoSuggestionDto[]> {
+  const fetchLimit = Math.min(limit * 2, 15);
   const url =
     `https://nominatim.openstreetmap.org/search?format=jsonv2&accept-language=ru` +
-    `&addressdetails=1&countrycodes=ru,by,kz&limit=${limit}&q=${encodeURIComponent(q)}`;
+    `&addressdetails=1&countrycodes=ru&limit=${fetchLimit}&q=${encodeURIComponent(q)}`;
 
   const resp = await fetch(url, {
     headers: { 'User-Agent': 'PutApp/1.0 (https://blablacar-ru.vercel.app)' },
     signal: AbortSignal.timeout(6000),
   });
-  if (!resp.ok) return [];
+  if (!resp.ok) throw new Error(`Nominatim HTTP ${resp.status}`);
   const rows = (await resp.json()) as NominatimItem[];
   if (!Array.isArray(rows)) return [];
 
@@ -140,7 +143,7 @@ function deduplicatePlaces(list: GeoSuggestionDto[]): GeoSuggestionDto[] {
   const seen = new Set<string>();
   const out: GeoSuggestionDto[] = [];
   for (const item of list) {
-    const key = `${item.title.toLowerCase()}|${item.lat.toFixed(3)}|${item.lng.toFixed(3)}`;
+    const key = `${item.title.toLowerCase()}|${item.lat.toFixed(2)}|${item.lng.toFixed(2)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(item);
@@ -158,15 +161,17 @@ router.get('/suggest', async (req, res, next) => {
     }
 
     let items: GeoSuggestionDto[] = [];
+    let nominatimOk = false;
     try {
-      items = await fetchMapboxSuggest(q, parsed.limit);
+      items = await fetchNominatimSuggest(q, parsed.limit);
+      nominatimOk = true;
     } catch {
       items = [];
     }
 
-    if (items.length === 0) {
+    if (!nominatimOk) {
       try {
-        items = await fetchNominatimSuggest(q, parsed.limit);
+        items = await fetchMapboxSuggest(q, parsed.limit);
       } catch {
         items = [];
       }
@@ -184,41 +189,6 @@ router.get('/suggest', async (req, res, next) => {
 router.get('/reverse', async (req, res, next) => {
   try {
     const { lat, lng } = reverseQuerySchema.parse(req.query);
-
-    const token = process.env.MAPBOX_PUBLIC_TOKEN;
-    if (token) {
-      try {
-        const url =
-          `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json` +
-          `?access_token=${encodeURIComponent(token)}&language=ru&limit=1`;
-        const resp = await fetch(url, { signal: AbortSignal.timeout(5000) });
-        if (resp.ok) {
-          const data = (await resp.json()) as { features?: MapboxFeature[] };
-          const f = data.features?.[0];
-          if (f?.id) {
-            const fullName = (f.place_name_ru || f.place_name || f.text_ru || f.text || '').trim();
-            const title = (f.text_ru || f.text || fullName).trim();
-            const subtitle = fullName.toLowerCase().startsWith(title.toLowerCase())
-              ? fullName.slice(title.length).replace(/^,\s*/, '').trim()
-              : fullName;
-            res.status(200).json({
-              ok: true,
-              data: {
-                place_id: `mapbox:${f.id}`,
-                title,
-                subtitle,
-                full_name: fullName || title,
-                lat,
-                lng,
-              },
-            });
-            return;
-          }
-        }
-      } catch {
-        // fallback to Nominatim below
-      }
-    }
 
     try {
       const url =
@@ -255,7 +225,42 @@ router.get('/reverse', async (req, res, next) => {
         }
       }
     } catch {
-      // handled below
+      // fallback to Mapbox below
+    }
+
+    const token = process.env.MAPBOX_PUBLIC_TOKEN;
+    if (token) {
+      try {
+        const url =
+          `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json` +
+          `?access_token=${encodeURIComponent(token)}&language=ru&limit=1`;
+        const resp = await fetch(url, { signal: AbortSignal.timeout(5000) });
+        if (resp.ok) {
+          const data = (await resp.json()) as { features?: MapboxFeature[] };
+          const f = data.features?.[0];
+          if (f?.id) {
+            const fullName = (f.place_name_ru || f.place_name || f.text_ru || f.text || '').trim();
+            const title = (f.text_ru || f.text || fullName).trim();
+            const subtitle = fullName.toLowerCase().startsWith(title.toLowerCase())
+              ? fullName.slice(title.length).replace(/^,\s*/, '').trim()
+              : fullName;
+            res.status(200).json({
+              ok: true,
+              data: {
+                place_id: `mapbox:${f.id}`,
+                title,
+                subtitle,
+                full_name: fullName || title,
+                lat,
+                lng,
+              },
+            });
+            return;
+          }
+        }
+      } catch {
+        // handled below
+      }
     }
 
     res.status(404).json({
