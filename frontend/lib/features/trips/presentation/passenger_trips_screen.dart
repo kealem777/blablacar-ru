@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' as latlong;
+import '../../../core/models/geo_place.dart';
 import '../../../core/models/trip_model.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/widgets/app_media.dart';
 import 'passenger_trip_details_screen.dart';
+import 'widgets/passenger_address_picker_sheet.dart';
 
 /// Screen: "Поездки" (Passenger Trip Search — Автомобили / Автобусы)
 class PassengerTripsScreen extends ConsumerStatefulWidget {
@@ -31,8 +33,8 @@ class _PassengerTripsScreenState extends ConsumerState<PassengerTripsScreen> {
   static bool _locationDialogShownThisSession = false;
 
   int _selectedSegment = 0; // 0 = Автомобили, 1 = Автобусы
-  String _filterFrom = '';
-  String _filterTo = '';
+  GeoPlace? _filterFromPlace;
+  GeoPlace? _filterToPlace;
   String? _filterDate;
   int? _filterSeats;
   Position? _userPosition;
@@ -98,8 +100,8 @@ class _PassengerTripsScreenState extends ConsumerState<PassengerTripsScreen> {
   }
 
   bool get _hasActiveFilter =>
-      _filterFrom.trim().isNotEmpty ||
-      _filterTo.trim().isNotEmpty ||
+      _filterFromPlace != null ||
+      _filterToPlace != null ||
       _filterDate != null ||
       _filterSeats != null;
 
@@ -107,8 +109,14 @@ class _PassengerTripsScreenState extends ConsumerState<PassengerTripsScreen> {
       widget.initialCarTrips.isNotEmpty || widget.initialBusTrips.isNotEmpty;
 
   TripsFilter get _currentFilter => TripsFilter(
-        from: _filterFrom.trim().isEmpty ? null : _filterFrom.trim(),
-        to: _filterTo.trim().isEmpty ? null : _filterTo.trim(),
+        from: _filterFromPlace?.title,
+        to: _filterToPlace?.title,
+        fromPlaceId: _filterFromPlace?.placeId,
+        fromLat: _filterFromPlace?.lat,
+        fromLng: _filterFromPlace?.lng,
+        toPlaceId: _filterToPlace?.placeId,
+        toLat: _filterToPlace?.lat,
+        toLng: _filterToPlace?.lng,
         date: _filterDate,
         seats: _filterSeats,
         vehicleType: _selectedSegment == 0 ? 'car' : 'bus',
@@ -119,8 +127,8 @@ class _PassengerTripsScreenState extends ConsumerState<PassengerTripsScreen> {
         _selectedSegment == 0 ? widget.initialCarTrips : widget.initialBusTrips;
     if (!_hasActiveFilter) return base;
 
-    final fromQ = _filterFrom.trim().toLowerCase();
-    final toQ = _filterTo.trim().toLowerCase();
+    final fromQ = (_filterFromPlace?.title ?? '').trim().toLowerCase();
+    final toQ = (_filterToPlace?.title ?? '').trim().toLowerCase();
 
     return base.where((trip) {
       final matchesFrom = fromQ.isEmpty ||
@@ -137,22 +145,22 @@ class _PassengerTripsScreenState extends ConsumerState<PassengerTripsScreen> {
 
   Future<void> _openFilterSheet() async {
     final result = await showModalBottomSheet<
-        ({String from, String to, String? date, int? seats})>(
+        ({GeoPlace? fromPlace, GeoPlace? toPlace, String? date, int? seats})>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: const Color(0x660C0C0C),
       builder: (_) => _PassengerFilterBottomSheet(
-        initialFrom: _filterFrom,
-        initialTo: _filterTo,
+        initialFromPlace: _filterFromPlace,
+        initialToPlace: _filterToPlace,
         initialDate: _filterDate,
         initialSeats: _filterSeats,
       ),
     );
     if (result != null && mounted) {
       setState(() {
-        _filterFrom = result.from;
-        _filterTo = result.to;
+        _filterFromPlace = result.fromPlace;
+        _filterToPlace = result.toPlace;
         _filterDate = result.date;
         _filterSeats = result.seats;
       });
@@ -1244,16 +1252,16 @@ class _EmptyTripsClipboardPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// BottomSheet: "Фильтры" (Маршрут: Откуда / Куда + Дата + Места + Очистить + Применить)
+/// BottomSheet: "Фильтры" (Маршрут через реальный геокодер + Дата + Места + Сбросить + Применить)
 class _PassengerFilterBottomSheet extends StatefulWidget {
-  final String initialFrom;
-  final String initialTo;
+  final GeoPlace? initialFromPlace;
+  final GeoPlace? initialToPlace;
   final String? initialDate;
   final int? initialSeats;
 
   const _PassengerFilterBottomSheet({
-    this.initialFrom = '',
-    this.initialTo = '',
+    this.initialFromPlace,
+    this.initialToPlace,
     this.initialDate,
     this.initialSeats,
   });
@@ -1265,33 +1273,53 @@ class _PassengerFilterBottomSheet extends StatefulWidget {
 
 class _PassengerFilterBottomSheetState
     extends State<_PassengerFilterBottomSheet> {
-  late final TextEditingController _fromController;
-  late final TextEditingController _toController;
+  GeoPlace? _fromPlace;
+  GeoPlace? _toPlace;
   String? _selectedDate;
   int? _selectedSeats;
 
-  bool get _hasText =>
-      _fromController.text.trim().isNotEmpty ||
-      _toController.text.trim().isNotEmpty ||
+  bool get _hasAnyFilter =>
+      _fromPlace != null ||
+      _toPlace != null ||
       _selectedDate != null ||
       _selectedSeats != null;
 
   bool get _canApply =>
-      _hasText ||
-      widget.initialFrom.trim().isNotEmpty ||
-      widget.initialTo.trim().isNotEmpty ||
+      _hasAnyFilter ||
+      widget.initialFromPlace != null ||
+      widget.initialToPlace != null ||
       widget.initialDate != null ||
       widget.initialSeats != null;
 
   @override
   void initState() {
     super.initState();
-    _fromController = TextEditingController(text: widget.initialFrom)
-      ..addListener(() => setState(() {}));
-    _toController = TextEditingController(text: widget.initialTo)
-      ..addListener(() => setState(() {}));
+    _fromPlace = widget.initialFromPlace;
+    _toPlace = widget.initialToPlace;
     _selectedDate = widget.initialDate;
     _selectedSeats = widget.initialSeats;
+  }
+
+  Future<void> _pickFrom() async {
+    final picked = await showPlacePickerSheet(
+      context,
+      initialQuery: _fromPlace?.title ?? '',
+      hintText: 'Откуда (город или адрес)',
+    );
+    if (picked != null && mounted) {
+      setState(() => _fromPlace = picked);
+    }
+  }
+
+  Future<void> _pickTo() async {
+    final picked = await showPlacePickerSheet(
+      context,
+      initialQuery: _toPlace?.title ?? '',
+      hintText: 'Куда (город или адрес)',
+    );
+    if (picked != null && mounted) {
+      setState(() => _toPlace = picked);
+    }
   }
 
   Future<void> _pickDate() async {
@@ -1302,8 +1330,8 @@ class _PassengerFilterBottomSheetState
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: now.subtract(const Duration(days: 1)),
-      lastDate: now.add(const Duration(days: 90)),
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 60)),
     );
     if (picked != null && mounted) {
       setState(() {
@@ -1311,13 +1339,6 @@ class _PassengerFilterBottomSheetState
             '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
       });
     }
-  }
-
-  @override
-  void dispose() {
-    _fromController.dispose();
-    _toController.dispose();
-    super.dispose();
   }
 
   @override
@@ -1339,7 +1360,6 @@ class _PassengerFilterBottomSheetState
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Drag handle
           Center(
             child: Container(
               width: 43,
@@ -1351,8 +1371,6 @@ class _PassengerFilterBottomSheetState
             ),
           ),
           const SizedBox(height: 12),
-
-          // Header: Фильтры | Очистить
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -1369,11 +1387,9 @@ class _PassengerFilterBottomSheetState
               GestureDetector(
                 onTap: _canApply
                     ? () {
-                        _fromController.clear();
-                        _toController.clear();
                         Navigator.of(context).pop((
-                          from: '',
-                          to: '',
+                          fromPlace: null,
+                          toPlace: null,
                           date: null,
                           seats: null,
                         ));
@@ -1395,8 +1411,6 @@ class _PassengerFilterBottomSheetState
             ],
           ),
           const SizedBox(height: 16),
-
-          // Section: Маршрут
           const Text(
             'Маршрут',
             style: TextStyle(
@@ -1408,11 +1422,9 @@ class _PassengerFilterBottomSheetState
             ),
           ),
           const SizedBox(height: 8),
-
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Left vertical route indicator
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1453,30 +1465,29 @@ class _PassengerFilterBottomSheetState
                 ],
               ),
               const SizedBox(width: 12),
-
-              // Right inputs: Откуда / Куда
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildFilterInput(
-                      controller: _fromController,
+                    _buildFilterTapField(
+                      place: _fromPlace,
                       hint: 'Откуда',
+                      onTap: _pickFrom,
+                      onClear: () => setState(() => _fromPlace = null),
                     ),
                     const SizedBox(height: 8),
-                    _buildFilterInput(
-                      controller: _toController,
+                    _buildFilterTapField(
+                      place: _toPlace,
                       hint: 'Куда',
+                      onTap: _pickTo,
+                      onClear: () => setState(() => _toPlace = null),
                     ),
                   ],
                 ),
               ),
             ],
           ),
-
           const SizedBox(height: 16),
-
-          // Дата и количество мест
           Row(
             children: [
               Expanded(
@@ -1584,10 +1595,7 @@ class _PassengerFilterBottomSheetState
               ),
             ],
           ),
-
           const SizedBox(height: 18),
-
-          // CTA: Применить
           SizedBox(
             width: double.infinity,
             height: 48,
@@ -1595,8 +1603,8 @@ class _PassengerFilterBottomSheetState
                 ? ElevatedButton(
                     onPressed: () {
                       Navigator.of(context).pop((
-                        from: _fromController.text.trim(),
-                        to: _toController.text.trim(),
+                        fromPlace: _fromPlace,
+                        toPlace: _toPlace,
                         date: _selectedDate,
                         seats: _selectedSeats,
                       ));
@@ -1648,60 +1656,66 @@ class _PassengerFilterBottomSheetState
     );
   }
 
-  Widget _buildFilterInput({
-    required TextEditingController controller,
+  Widget _buildFilterTapField({
+    required GeoPlace? place,
     required String hint,
+    required VoidCallback onTap,
+    required VoidCallback onClear,
   }) {
-    return SizedBox(
-      height: 52,
-      child: TextField(
-        controller: controller,
-        cursorColor: const Color(0xFF0C0C0C),
-        style: const TextStyle(
-          color: Color(0xFF0C0C0C),
-          fontSize: 15,
-          fontFamily: 'Gilroy',
-          fontWeight: FontWeight.w400,
-          height: 1.33,
+    final hasValue = place != null;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: const BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: Color(0xFFE4E5E6), width: 1),
+          ),
         ),
-        decoration: InputDecoration(
-          labelText: hint,
-          labelStyle: const TextStyle(
-            color: Color(0x7F0C0C0C),
-            fontSize: 15,
-            fontFamily: 'Gilroy',
-            fontWeight: FontWeight.w400,
-          ),
-          floatingLabelStyle: WidgetStateTextStyle.resolveWith((states) {
-            final focused = states.contains(WidgetState.focused);
-            return TextStyle(
-              color:
-                  focused ? const Color(0xFF0C0C0C) : const Color(0x7F0C0C0C),
-              fontSize: 12,
-              fontFamily: 'Gilroy',
-              fontWeight: FontWeight.w400,
-            );
-          }),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 4,
-            vertical: 8,
-          ),
-          enabledBorder: const UnderlineInputBorder(
-            borderSide: BorderSide(color: Color(0xFFE4E5E6), width: 1),
-          ),
-          focusedBorder: const UnderlineInputBorder(
-            borderSide: BorderSide(color: Color(0xFF0C0C0C), width: 1),
-          ),
-          suffixIcon: controller.text.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    size: 18,
-                    color: Color(0xFF95969C),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (hasValue)
+                    Text(
+                      hint,
+                      style: const TextStyle(
+                        color: Color(0x7F0C0C0C),
+                        fontSize: 12,
+                        fontFamily: 'Gilroy',
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  Text(
+                    hasValue ? place.displayLabel : hint,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: hasValue
+                          ? const Color(0xFF0C0C0C)
+                          : const Color(0x7F0C0C0C),
+                      fontSize: 15,
+                      fontFamily: 'Gilroy',
+                      fontWeight: FontWeight.w400,
+                    ),
                   ),
-                  onPressed: controller.clear,
-                )
-              : null,
+                ],
+              ),
+            ),
+            if (hasValue)
+              IconButton(
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: Color(0xFF95969C),
+                ),
+                onPressed: onClear,
+              ),
+          ],
         ),
       ),
     );

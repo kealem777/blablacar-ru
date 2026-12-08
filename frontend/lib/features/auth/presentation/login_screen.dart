@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:blablacar_ru/core/providers/app_providers.dart';
+import 'package:blablacar_ru/core/utils/input_formatters.dart';
 import 'package:blablacar_ru/features/auth/presentation/sms_verification_screen.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:blablacar_ru/features/legal/presentation/terms_of_use_screen.dart';
@@ -15,8 +16,7 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final TextEditingController _phoneController =
-      TextEditingController(text: '+7 999 123-45-67');
+  final TextEditingController _phoneController = TextEditingController();
   final FocusNode _phoneFocusNode = FocusNode();
   bool _isFocused = false;
   bool _isSubmitting = false;
@@ -41,7 +41,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   String get _cleanPhone =>
       _phoneController.text.replaceAll(RegExp(r'\D'), '');
 
-  bool get _isPhoneValid => _cleanPhone.length >= 10;
+  bool get _isPhoneValid => _cleanPhone.length == 11;
 
   Future<void> _onGetCode() async {
     if (!_isPhoneValid || _isSubmitting) return;
@@ -172,6 +172,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               controller: _phoneController,
                               focusNode: _phoneFocusNode,
                               keyboardType: TextInputType.phone,
+                              inputFormatters: const [
+                                RuPhoneInputFormatter(includeCountryCode: true),
+                              ],
                               cursorColor: const Color(0xFF0C0C0C),
                               cursorHeight: 20,
                               style: const TextStyle(
@@ -181,9 +184,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 height: 1.33,
                               ),
                               decoration: InputDecoration(
-                                hintText: (_isFocused || _phoneController.text.isNotEmpty)
-                                    ? null
-                                    : 'Номер телефона',
+                                hintText: _isFocused
+                                    ? '+7 (999) 000-00-00'
+                                    : (_phoneController.text.isNotEmpty
+                                        ? null
+                                        : 'Номер телефона'),
                                 hintStyle: const TextStyle(
                                   color: Color(0x7F0C0C0C),
                                   fontSize: 15,

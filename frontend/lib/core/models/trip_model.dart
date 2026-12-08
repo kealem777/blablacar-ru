@@ -64,9 +64,13 @@ class TripItem {
   final String id;
   final String driverId;
   final String vehicleType; // 'car' | 'bus'
+  final String? vehicleId;
   final String fromSettlement;
   final String toSettlement;
+  final String? fromPlaceId;
+  final String? toPlaceId;
   final List<String> intermediateStops;
+  final Map<String, double> segmentPrices;
   final GeoCoords? fromCoords;
   final GeoCoords? toCoords;
   final DateTime departureAt;
@@ -88,9 +92,13 @@ class TripItem {
     required this.id,
     required this.driverId,
     this.vehicleType = 'car',
+    this.vehicleId,
     required this.fromSettlement,
     required this.toSettlement,
+    this.fromPlaceId,
+    this.toPlaceId,
     this.intermediateStops = const [],
+    this.segmentPrices = const {},
     this.fromCoords,
     this.toCoords,
     required this.departureAt,
@@ -158,13 +166,25 @@ class TripItem {
         ? rawSizes.map((e) => e.toString()).toList()
         : const <String>[];
 
+    final rawSeg = json['segment_prices'];
+    final segPrices = <String, double>{};
+    if (rawSeg is Map) {
+      rawSeg.forEach((k, v) {
+        if (v is num) segPrices[k.toString()] = v.toDouble();
+      });
+    }
+
     return TripItem(
       id: (json['id'] ?? '').toString(),
       driverId: (json['driver_id'] ?? '').toString(),
       vehicleType: (json['vehicle_type'] as String?) ?? 'car',
+      vehicleId: json['vehicle_id'] as String?,
       fromSettlement: (json['from_settlement'] ?? '').toString(),
       toSettlement: (json['to_settlement'] ?? '').toString(),
+      fromPlaceId: json['from_place_id'] as String?,
+      toPlaceId: json['to_place_id'] as String?,
       intermediateStops: stops,
+      segmentPrices: segPrices,
       fromCoords: json['from_coords'] is Map<String, dynamic>
           ? GeoCoords.fromJson(json['from_coords'] as Map<String, dynamic>)
           : null,

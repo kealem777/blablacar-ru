@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:blablacar_ru/core/providers/app_providers.dart';
+import 'package:blablacar_ru/core/utils/input_formatters.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:blablacar_ru/features/auth/presentation/sms_verification_screen.dart';
 import 'package:blablacar_ru/features/legal/presentation/terms_of_use_screen.dart';
@@ -35,7 +36,7 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
   String get _cleanPhone =>
       _phoneController.text.replaceAll(RegExp(r'\D'), '');
 
-  bool get _isPhoneValid => _cleanPhone.length >= 10;
+  bool get _isPhoneValid => _cleanPhone.length == 10;
 
   Future<void> _onSendCode() async {
     if (!_isPhoneValid || !_agreedToTerms || _isSubmitting) return;
@@ -218,6 +219,11 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
                               child: TextField(
                                 controller: _phoneController,
                                 keyboardType: TextInputType.phone,
+                                inputFormatters: const [
+                                  RuPhoneInputFormatter(
+                                    includeCountryCode: false,
+                                  ),
+                                ],
                                 cursorColor: const Color(0xFF1EB74D),
                                 style: const TextStyle(
                                   color: Color(0xFF0C0C0C),

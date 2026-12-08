@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:blablacar_ru/core/providers/app_providers.dart';
+import 'package:blablacar_ru/core/utils/input_formatters.dart';
 import 'package:blablacar_ru/core/widgets/app_media.dart';
 import 'package:blablacar_ru/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:blablacar_ru/features/auth/presentation/profile_loading_screen.dart';
@@ -71,7 +72,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     super.dispose();
   }
 
-  bool get _canProceed => _nameController.text.trim().isNotEmpty;
+  bool get _canProceed => isValidPersonName(_nameController.text);
 
   void _showPhotoSourceBottomSheet() {
     showModalBottomSheet(
@@ -318,12 +319,10 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               // Content Body
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SizedBox(height: 16),
-
                       // Subtitle matching Figma
                       const Text(
                         'Создайте профиль и найдите подходящую поездку',
@@ -335,7 +334,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 36),
+                      const SizedBox(height: 24),
 
                       // Avatar 96x96 with edit badge matching Figma exactly
                       Center(
@@ -393,7 +392,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 36),
+                      const SizedBox(height: 24),
 
                       // "Имя" Input Field with line border matching Figma & screenshots
                       GestureDetector(
@@ -430,6 +429,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                               TextField(
                                 controller: _nameController,
                                 focusNode: _nameFocusNode,
+                                textCapitalization: TextCapitalization.words,
+                                inputFormatters: [personNameInputFormatter],
                                 cursorColor: const Color(0xFF0C0C0C),
                                 cursorWidth: 1.5,
                                 style: const TextStyle(

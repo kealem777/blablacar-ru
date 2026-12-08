@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/models/geo_place.dart';
 
 enum TripVehicleType { car, bus }
 
@@ -13,6 +14,7 @@ class DriverVehicleItem {
   final String color;
   final int seatsCount;
   final bool isDefault;
+  final String vehicleType; // 'car' | 'bus'
 
   const DriverVehicleItem({
     required this.id,
@@ -21,6 +23,7 @@ class DriverVehicleItem {
     required this.color,
     required this.seatsCount,
     this.isDefault = false,
+    this.vehicleType = 'car',
   });
 }
 
@@ -29,6 +32,9 @@ class TripCreationDraft {
   String departurePoint;
   String destinationPoint;
   List<String> intermediateStops;
+  GeoPlace? departurePlace;
+  GeoPlace? destinationPlace;
+  List<GeoPlace?> intermediateStopPlaces;
   DateTime? departureDate;
   TimeOfDay? departureTime;
   TimeOfDay? arrivalTime;
@@ -80,22 +86,25 @@ class TripCreationDraft {
     this.departurePoint = '',
     this.destinationPoint = '',
     this.intermediateStops = const [],
+    this.departurePlace,
+    this.destinationPlace,
+    List<GeoPlace?>? intermediateStopPlaces,
     this.departureDate,
     this.departureTime,
     this.arrivalTime,
-    this.passengerSeats = 4,
-    this.basePrice = 1000.0,
-    this.boardingMinPrice = 150.0,
+    this.passengerSeats = 0,
+    this.basePrice = 0.0,
+    this.boardingMinPrice = 0.0,
     Map<String, double>? stopPrices,
-    this.selectedCar = 'Lada Largus (А 123 ВС 777)',
+    this.selectedCar = '',
     this.selectedVehicle,
     this.hasChildSeat = false,
     this.childSeatPrice = 150.0,
     this.allowsPets = false,
     this.petsPrice = 200.0,
-    this.allowsLuggage = true,
+    this.allowsLuggage = false,
     this.luggagePrice = 150.0,
-    this.allowsParcel = true,
+    this.allowsParcel = false,
     this.parcelSize = ParcelSize.l,
     Set<ParcelSize>? selectedParcelSizes,
     this.parcelPrice = 350.0,
@@ -107,9 +116,11 @@ class TripCreationDraft {
     this.returnArrivalTime,
     this.isMonetizationEnabled = true,
     this.publishedTripsToday = 0,
-    this.publishedTripsThisWeek = 2,
-  })  : stopPrices = stopPrices ?? {},
-        selectedParcelSizes = selectedParcelSizes ?? {ParcelSize.s, ParcelSize.m, ParcelSize.l};
+    this.publishedTripsThisWeek = 0,
+  })  : intermediateStopPlaces = intermediateStopPlaces ?? [],
+        stopPrices = stopPrices ?? {},
+        selectedParcelSizes =
+            selectedParcelSizes ?? {ParcelSize.s, ParcelSize.m, ParcelSize.l};
 
   double get maxParcelPrice {
     if (selectedParcelSizes.contains(ParcelSize.l)) return 350.0;
@@ -121,7 +132,8 @@ class TripCreationDraft {
   // Platform commission (Figma: 1200 -> 50 commission -> 1150 earnings)
   double get commissionAmount => isMonetizationEnabled ? 50.0 : 0.0;
   double get priceWithCommission => basePrice + commissionAmount;
-  double get driverEarnings => (basePrice - commissionAmount).clamp(0.0, double.infinity);
+  double get driverEarnings =>
+      (basePrice - commissionAmount).clamp(0.0, double.infinity);
 
   double getSegmentPriceWithCommission(double segmentBase) {
     return segmentBase + (segmentBase * 0.10).roundToDouble();
@@ -136,16 +148,23 @@ class TripCreationDraft {
     return list;
   }
 
-  // Generate all forward segments (AB, AC, AD, BE, CE, etc.)
+  /// Отрезки «Между остановками» строго по ТЗ и макету Figma:
+  /// Для маршрута A -> S1 -> S2 -> D строятся:
+  /// 1) От начальной точки до каждой промежуточной: A -> S1, A -> S2
+  /// 2) От каждой промежуточной до конечной: S1 -> D, S2 -> D
   List<MapEntry<String, String>> generateRouteSegments() {
-    final points = allRoutePoints;
+    final origin = departurePoint.trim();
+    final dest = destinationPoint.trim();
+    final stops =
+        intermediateStops.map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
     final segments = <MapEntry<String, String>>[];
-    if (points.length < 2) return segments;
+    if (origin.isEmpty || dest.isEmpty || stops.isEmpty) return segments;
 
-    for (int i = 0; i < points.length; i++) {
-      for (int j = i + 1; j < points.length; j++) {
-        segments.add(MapEntry(points[i], points[j]));
-      }
+    for (final s in stops) {
+      segments.add(MapEntry(origin, s));
+    }
+    for (final s in stops) {
+      segments.add(MapEntry(s, dest));
     }
     return segments;
   }

@@ -1,12 +1,24 @@
 import { query } from '../db/pool';
 
+export interface StopGeoRow {
+  name: string;
+  place_id?: string;
+  lat: number;
+  lng: number;
+}
+
 export interface TripWithDriverRow {
   id: string;
   driver_id: string;
   vehicle_type: 'car' | 'bus';
+  vehicle_id: string | null;
   from_settlement: string;
   to_settlement: string;
+  from_place_id: string | null;
+  to_place_id: string | null;
   intermediate_stops: string[];
+  stops_geo: StopGeoRow[];
+  segment_prices: Record<string, number>;
   from_coords: { lat: number; lng: number } | null;
   to_coords: { lat: number; lng: number } | null;
   departure_at: string;
@@ -35,11 +47,16 @@ export const tripsRepository = {
   async create(input: {
     driverId: string;
     vehicleType: 'car' | 'bus';
+    vehicleId?: string | null;
     fromSettlement: string;
     toSettlement: string;
+    fromPlaceId?: string | null;
+    toPlaceId?: string | null;
     intermediateStops: string[];
-    fromCoords?: { lat: number; lng: number } | null;
-    toCoords?: { lat: number; lng: number } | null;
+    stopsGeo: StopGeoRow[];
+    segmentPrices: Record<string, number>;
+    fromCoords: { lat: number; lng: number };
+    toCoords: { lat: number; lng: number };
     departureAt: string;
     arrivalAt?: string | null;
     priceRub: number;
@@ -54,22 +71,28 @@ export const tripsRepository = {
   }): Promise<TripWithDriverRow> {
     const { rows } = await query<{ id: string }>(
       `INSERT INTO trips (
-         driver_id, vehicle_type, from_settlement, to_settlement,
-         intermediate_stops, from_coords, to_coords, departure_at, arrival_at,
+         driver_id, vehicle_type, vehicle_id, from_settlement, to_settlement,
+         from_place_id, to_place_id, intermediate_stops, stops_geo, segment_prices,
+         from_coords, to_coords, departure_at, arrival_at,
          price_rub, boarding_min_price_rub, seats_total, seats_available,
          allows_luggage, allows_pets, has_child_seat, allows_parcel,
          parcel_sizes, booking_mode, status
        )
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12,$13,$14,$15,$16,$17,$18,'scheduled')
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$17,$18,$19,$20,$21,$22,$23,'scheduled')
        RETURNING id`,
       [
         input.driverId,
         input.vehicleType,
+        input.vehicleId ?? null,
         input.fromSettlement,
         input.toSettlement,
+        input.fromPlaceId ?? null,
+        input.toPlaceId ?? null,
         JSON.stringify(input.intermediateStops),
-        input.fromCoords ? JSON.stringify(input.fromCoords) : null,
-        input.toCoords ? JSON.stringify(input.toCoords) : null,
+        JSON.stringify(input.stopsGeo),
+        JSON.stringify(input.segmentPrices),
+        JSON.stringify(input.fromCoords),
+        JSON.stringify(input.toCoords),
         input.departureAt,
         input.arrivalAt ?? null,
         input.priceRub,
@@ -93,12 +116,13 @@ export const tripsRepository = {
       `SELECT t.*,
               u.full_name AS driver_name,
               u.avatar_url AS driver_avatar_url,
-              u.car_model AS driver_car_model,
-              u.car_plate AS driver_car_plate,
+              COALESCE(NULLIF(TRIM(CONCAT_WS(' ', v.brand, v.model)), ''), u.car_model) AS driver_car_model,
+              COALESCE(v.plate_number, u.car_plate) AS driver_car_plate,
               u.rating_avg AS driver_rating_avg,
               u.reviews_count AS driver_reviews_count
        FROM trips t
        JOIN users u ON u.id = t.driver_id
+       LEFT JOIN vehicles v ON v.id = t.vehicle_id
        WHERE t.id = $1
        LIMIT 1`,
       [id]
@@ -109,6 +133,13 @@ export const tripsRepository = {
   async search(params: {
     from?: string;
     to?: string;
+    fromPlaceId?: string;
+    fromLat?: number;
+    fromLng?: number;
+    toPlaceId?: string;
+    toLat?: number;
+    toLng?: number;
+    radiusKm?: number;
     date?: string;
     seats?: number;
     vehicleType?: 'car' | 'bus';
@@ -126,16 +157,77 @@ export const tripsRepository = {
       values.push(params.status);
     } else if (!params.driverId) {
       conditions.push(`t.status IN ('scheduled', 'in_progress')`);
+      conditions.push(`t.departure_at >= NOW() - INTERVAL '30 minutes'`);
     }
 
-    if (params.from && params.from.trim().length > 0) {
+    const radiusKm = params.radiusKm ?? 25;
+
+    // Geo-aware Origin filter (place_id + Haversine coords + intermediate stops)
+    if (params.fromLat !== undefined && params.fromLng !== undefined) {
+      const latIdx = idx++;
+      const lngIdx = idx++;
+      const radIdx = idx++;
+      values.push(params.fromLat, params.fromLng, radiusKm);
+
+      const orParts: string[] = [
+        `(t.from_coords IS NOT NULL AND t.from_coords ? 'lat' AND t.from_coords ? 'lng' AND (6371.0 * ACOS(LEAST(1.0, GREATEST(-1.0, COS(RADIANS($${latIdx})) * COS(RADIANS((t.from_coords->>'lat')::double precision)) * COS(RADIANS((t.from_coords->>'lng')::double precision) - RADIANS($${lngIdx})) + SIN(RADIANS($${latIdx})) * SIN(RADIANS((t.from_coords->>'lat')::double precision)))))) <= $${radIdx})`,
+        `EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(t.stops_geo, '[]'::jsonb)) AS sg WHERE sg ? 'lat' AND sg ? 'lng' AND (6371.0 * ACOS(LEAST(1.0, GREATEST(-1.0, COS(RADIANS($${latIdx})) * COS(RADIANS((sg->>'lat')::double precision)) * COS(RADIANS((sg->>'lng')::double precision) - RADIANS($${lngIdx})) + SIN(RADIANS($${latIdx})) * SIN(RADIANS((sg->>'lat')::double precision)))))) <= $${radIdx})`,
+      ];
+
+      if (params.fromPlaceId && params.fromPlaceId.trim().length > 0) {
+        const pidIdx = idx++;
+        values.push(params.fromPlaceId.trim());
+        orParts.push(`t.from_place_id = $${pidIdx}`);
+        orParts.push(
+          `EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(t.stops_geo, '[]'::jsonb)) AS sg WHERE sg->>'place_id' = $${pidIdx})`
+        );
+      }
+
+      conditions.push(`(${orParts.join(' OR ')})`);
+    } else if (params.fromPlaceId && params.fromPlaceId.trim().length > 0) {
+      const pidIdx = idx++;
+      values.push(params.fromPlaceId.trim());
+      conditions.push(
+        `(t.from_place_id = $${pidIdx} OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(t.stops_geo, '[]'::jsonb)) AS sg WHERE sg->>'place_id' = $${pidIdx}))`
+      );
+    } else if (params.from && params.from.trim().length > 0) {
       conditions.push(`t.from_settlement ILIKE $${idx++}`);
       values.push(`%${params.from.trim()}%`);
     }
-    if (params.to && params.to.trim().length > 0) {
+
+    // Geo-aware Destination filter
+    if (params.toLat !== undefined && params.toLng !== undefined) {
+      const latIdx = idx++;
+      const lngIdx = idx++;
+      const radIdx = idx++;
+      values.push(params.toLat, params.toLng, radiusKm);
+
+      const orParts: string[] = [
+        `(t.to_coords IS NOT NULL AND t.to_coords ? 'lat' AND t.to_coords ? 'lng' AND (6371.0 * ACOS(LEAST(1.0, GREATEST(-1.0, COS(RADIANS($${latIdx})) * COS(RADIANS((t.to_coords->>'lat')::double precision)) * COS(RADIANS((t.to_coords->>'lng')::double precision) - RADIANS($${lngIdx})) + SIN(RADIANS($${latIdx})) * SIN(RADIANS((t.to_coords->>'lat')::double precision)))))) <= $${radIdx})`,
+        `EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(t.stops_geo, '[]'::jsonb)) AS sg WHERE sg ? 'lat' AND sg ? 'lng' AND (6371.0 * ACOS(LEAST(1.0, GREATEST(-1.0, COS(RADIANS($${latIdx})) * COS(RADIANS((sg->>'lat')::double precision)) * COS(RADIANS((sg->>'lng')::double precision) - RADIANS($${lngIdx})) + SIN(RADIANS($${latIdx})) * SIN(RADIANS((sg->>'lat')::double precision)))))) <= $${radIdx})`,
+      ];
+
+      if (params.toPlaceId && params.toPlaceId.trim().length > 0) {
+        const pidIdx = idx++;
+        values.push(params.toPlaceId.trim());
+        orParts.push(`t.to_place_id = $${pidIdx}`);
+        orParts.push(
+          `EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(t.stops_geo, '[]'::jsonb)) AS sg WHERE sg->>'place_id' = $${pidIdx})`
+        );
+      }
+
+      conditions.push(`(${orParts.join(' OR ')})`);
+    } else if (params.toPlaceId && params.toPlaceId.trim().length > 0) {
+      const pidIdx = idx++;
+      values.push(params.toPlaceId.trim());
+      conditions.push(
+        `(t.to_place_id = $${pidIdx} OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(t.stops_geo, '[]'::jsonb)) AS sg WHERE sg->>'place_id' = $${pidIdx}))`
+      );
+    } else if (params.to && params.to.trim().length > 0) {
       conditions.push(`t.to_settlement ILIKE $${idx++}`);
       values.push(`%${params.to.trim()}%`);
     }
+
     if (params.date) {
       conditions.push(`DATE(t.departure_at AT TIME ZONE 'UTC') = $${idx++}::date`);
       values.push(params.date);
@@ -165,12 +257,13 @@ export const tripsRepository = {
       `SELECT t.*,
               u.full_name AS driver_name,
               u.avatar_url AS driver_avatar_url,
-              u.car_model AS driver_car_model,
-              u.car_plate AS driver_car_plate,
+              COALESCE(NULLIF(TRIM(CONCAT_WS(' ', v.brand, v.model)), ''), u.car_model) AS driver_car_model,
+              COALESCE(v.plate_number, u.car_plate) AS driver_car_plate,
               u.rating_avg AS driver_rating_avg,
               u.reviews_count AS driver_reviews_count
        FROM trips t
        JOIN users u ON u.id = t.driver_id
+       LEFT JOIN vehicles v ON v.id = t.vehicle_id
        ${where}
        ORDER BY u.rating_avg DESC, t.departure_at ASC
        LIMIT $${idx++} OFFSET $${idx++}`,

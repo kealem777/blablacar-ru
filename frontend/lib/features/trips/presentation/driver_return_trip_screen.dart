@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:blablacar_ru/core/models/geo_place.dart';
+import 'package:blablacar_ru/core/providers/app_providers.dart';
 import 'package:blablacar_ru/features/trips/domain/trip_creation_draft.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_trip_published_screen.dart';
+import 'package:blablacar_ru/features/trips/presentation/widgets/passenger_address_picker_sheet.dart';
 
-class DriverReturnTripScreen extends StatefulWidget {
+class DriverReturnTripScreen extends ConsumerStatefulWidget {
   final TripCreationDraft draft;
 
   const DriverReturnTripScreen({
@@ -12,47 +16,97 @@ class DriverReturnTripScreen extends StatefulWidget {
   });
 
   @override
-  State<DriverReturnTripScreen> createState() => _DriverReturnTripScreenState();
+  ConsumerState<DriverReturnTripScreen> createState() =>
+      _DriverReturnTripScreenState();
 }
 
-class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
-  late String _departurePoint;
-  late String _destinationPoint;
-  late List<String> _intermediateStops;
+class _DriverReturnTripScreenState
+    extends ConsumerState<DriverReturnTripScreen> {
+  GeoPlace? _departurePlace;
+  GeoPlace? _destinationPlace;
+  late List<GeoPlace?> _intermediateStopPlaces;
 
   DateTime? _returnDate;
   TimeOfDay? _returnDepartureTime;
   TimeOfDay? _returnArrivalTime;
+  bool _isPublishing = false;
 
   @override
   void initState() {
     super.initState();
-    // Default reversed route matching Figma mockup
-    _departurePoint = widget.draft.destinationPoint.isNotEmpty
-        ? widget.draft.destinationPoint
-        : 'Рынок местный, Могилев';
+    _departurePlace = widget.draft.destinationPlace;
+    _destinationPlace = widget.draft.departurePlace;
+    _intermediateStopPlaces =
+        widget.draft.intermediateStopPlaces.reversed.toList();
 
-    _destinationPoint = widget.draft.departurePoint.isNotEmpty
-        ? widget.draft.departurePoint
-        : 'Победителей 1, Минск';
+    _returnDate = null;
+    _returnDepartureTime = null;
+    _returnArrivalTime = null;
+  }
 
-    _intermediateStops = widget.draft.intermediateStops.isNotEmpty
-        ? widget.draft.intermediateStops.reversed.toList()
-        : ['Комсомонавтов 13, Минск'];
+  List<String> get _intermediateStops => _intermediateStopPlaces
+      .whereType<GeoPlace>()
+      .map((e) => e.displayLabel)
+      .toList();
 
-    // Default dates & times matching Figma filled state (14.06.2026, 8:00)
-    _returnDate = widget.draft.returnDepartureDate ?? DateTime(2026, 6, 14);
-    _returnDepartureTime =
-        widget.draft.returnDepartureTime ?? const TimeOfDay(hour: 8, minute: 0);
-    _returnArrivalTime =
-        widget.draft.returnArrivalTime ?? const TimeOfDay(hour: 8, minute: 0);
+  DateTime get _minReturnDateTime {
+    final nowPlus = DateTime.now().add(const Duration(minutes: 5));
+    final depDate = widget.draft.departureDate;
+    final depTime = widget.draft.departureTime;
+    if (depDate == null || depTime == null) return nowPlus;
+
+    final outDep = DateTime(
+      depDate.year,
+      depDate.month,
+      depDate.day,
+      depTime.hour,
+      depTime.minute,
+    );
+    DateTime outArr;
+    final arrTime = widget.draft.arrivalTime;
+    if (arrTime != null) {
+      final candidate = DateTime(
+        depDate.year,
+        depDate.month,
+        depDate.day,
+        arrTime.hour,
+        arrTime.minute,
+      );
+      outArr = candidate.isAfter(outDep)
+          ? candidate
+          : candidate.add(const Duration(days: 1));
+    } else {
+      outArr = outDep.add(const Duration(hours: 1));
+    }
+    return outArr.isAfter(nowPlus) ? outArr : nowPlus;
+  }
+
+  DateTime? get _selectedReturnDateTime {
+    if (_returnDate == null || _returnDepartureTime == null) return null;
+    return DateTime(
+      _returnDate!.year,
+      _returnDate!.month,
+      _returnDate!.day,
+      _returnDepartureTime!.hour,
+      _returnDepartureTime!.minute,
+    );
+  }
+
+  bool get _isReturnTooEarly {
+    final sel = _selectedReturnDateTime;
+    if (sel == null) return false;
+    return sel.isBefore(_minReturnDateTime);
   }
 
   bool get _isPublishEnabled =>
-      _departurePoint.isNotEmpty &&
-      _destinationPoint.isNotEmpty &&
+      !_isPublishing &&
+      _departurePlace != null &&
+      _destinationPlace != null &&
+      _intermediateStopPlaces.every((e) => e != null) &&
       _returnDate != null &&
-      _returnDepartureTime != null;
+      _returnDepartureTime != null &&
+      _returnArrivalTime != null &&
+      !_isReturnTooEarly;
 
   String _formatDate(DateTime date) {
     final d = date.day.toString().padLeft(2, '0');
@@ -67,11 +121,32 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
     return '$h:$m';
   }
 
-  // BottomSheet: Выбрать дату
+  Future<void> _pickRoutePlace({
+    required String hintText,
+    GeoPlace? initial,
+    required void Function(GeoPlace) onPicked,
+  }) async {
+    final picked = await showPlacePickerSheet(
+      context,
+      initialQuery: initial?.title ?? '',
+      hintText: hintText,
+    );
+    if (picked != null && mounted) {
+      setState(() => onPicked(picked));
+    }
+  }
+
+  // BottomSheet: Выбрать дату (только >= даты прибытия основного рейса)
   void _showDatePickerBottomSheet() {
-    final now = DateTime.now();
-    DateTime tempSelected = _returnDate ?? now.add(const Duration(days: 1));
+    final minDt = _minReturnDateTime;
+    final minDay = DateTime(minDt.year, minDt.month, minDt.day);
+    final maxDay = minDay.add(const Duration(days: 60));
+
+    DateTime tempSelected = _returnDate ?? minDay;
+    if (tempSelected.isBefore(minDay)) tempSelected = minDay;
     DateTime viewingMonth = DateTime(tempSelected.year, tempSelected.month, 1);
+    final minMonth = DateTime(minDay.year, minDay.month, 1);
+    final maxMonth = DateTime(maxDay.year, maxDay.month, 1);
 
     showModalBottomSheet(
       context: context,
@@ -80,7 +155,7 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            final monthNames = [
+            const monthNames = [
               'Январь',
               'Февраль',
               'Март',
@@ -94,7 +169,7 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
               'Ноябрь',
               'Декабрь'
             ];
-            final weekDays = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'];
+            const weekDays = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'];
 
             final firstDayOfMonth = viewingMonth;
             final daysInMonth =
@@ -160,28 +235,42 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
                             Row(
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.chevron_left),
-                                  onPressed: () {
-                                    setModalState(() {
-                                      viewingMonth = DateTime(
-                                        viewingMonth.year,
-                                        viewingMonth.month - 1,
-                                        1,
-                                      );
-                                    });
-                                  },
+                                  icon: Icon(
+                                    Icons.chevron_left,
+                                    color: viewingMonth.isAfter(minMonth)
+                                        ? const Color(0xFF0C0C0C)
+                                        : const Color(0xFFCACBCE),
+                                  ),
+                                  onPressed: viewingMonth.isAfter(minMonth)
+                                      ? () {
+                                          setModalState(() {
+                                            viewingMonth = DateTime(
+                                              viewingMonth.year,
+                                              viewingMonth.month - 1,
+                                              1,
+                                            );
+                                          });
+                                        }
+                                      : null,
                                 ),
                                 IconButton(
-                                  icon: const Icon(Icons.chevron_right),
-                                  onPressed: () {
-                                    setModalState(() {
-                                      viewingMonth = DateTime(
-                                        viewingMonth.year,
-                                        viewingMonth.month + 1,
-                                        1,
-                                      );
-                                    });
-                                  },
+                                  icon: Icon(
+                                    Icons.chevron_right,
+                                    color: viewingMonth.isBefore(maxMonth)
+                                        ? const Color(0xFF0C0C0C)
+                                        : const Color(0xFFCACBCE),
+                                  ),
+                                  onPressed: viewingMonth.isBefore(maxMonth)
+                                      ? () {
+                                          setModalState(() {
+                                            viewingMonth = DateTime(
+                                              viewingMonth.year,
+                                              viewingMonth.month + 1,
+                                              1,
+                                            );
+                                          });
+                                        }
+                                      : null,
                                 ),
                               ],
                             ),
@@ -222,17 +311,21 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
                               viewingMonth.month,
                               dayNumber,
                             );
+                            final isAllowed =
+                                !date.isBefore(minDay) && !date.isAfter(maxDay);
                             final isSelected =
                                 tempSelected.year == date.year &&
                                     tempSelected.month == date.month &&
                                     tempSelected.day == date.day;
 
                             return InkWell(
-                              onTap: () {
-                                setModalState(() {
-                                  tempSelected = date;
-                                });
-                              },
+                              onTap: isAllowed
+                                  ? () {
+                                      setModalState(() {
+                                        tempSelected = date;
+                                      });
+                                    }
+                                  : null,
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
                                 alignment: Alignment.center,
@@ -247,7 +340,9 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
                                   style: TextStyle(
                                     color: isSelected
                                         ? Colors.white
-                                        : const Color(0xFF0C0C0C),
+                                        : isAllowed
+                                            ? const Color(0xFF0C0C0C)
+                                            : const Color(0xFFCACBCE),
                                     fontSize: 14,
                                     fontFamily: 'Gilroy',
                                     fontWeight: isSelected
@@ -496,24 +591,83 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
     );
   }
 
-  void _onPublishReturnTrip() {
+  Future<void> _onPublishReturnTrip() async {
     if (!_isPublishEnabled) return;
-
-    // Apply return trip details to draft
-    widget.draft.isRoundTrip = true;
-    widget.draft.returnDepartureDate = _returnDate;
-    widget.draft.returnDepartureTime = _returnDepartureTime;
-    widget.draft.returnArrivalTime = _returnArrivalTime;
-    widget.draft.publishedTripsToday = 2;
-
-    // Navigate to published screen reflecting round trip (Туда 1/1, Обратно 1/1)
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        builder: (context) => DriverTripPublishedScreen(draft: widget.draft),
-      ),
-      (route) => route.isFirst,
+    final depAt = _selectedReturnDateTime!;
+    final aTod = _returnArrivalTime!;
+    final candidateArr = DateTime(
+      depAt.year,
+      depAt.month,
+      depAt.day,
+      aTod.hour,
+      aTod.minute,
     );
+    final arrAt = candidateArr.isAfter(depAt)
+        ? candidateArr
+        : candidateArr.add(const Duration(days: 1));
+
+    setState(() => _isPublishing = true);
+    try {
+      final stopsGeo = _intermediateStopPlaces.whereType<GeoPlace>().toList();
+      await ref.read(tripsRepositoryProvider).createTrip(
+            fromSettlement: _departurePlace!.displayLabel,
+            toSettlement: _destinationPlace!.displayLabel,
+            fromPlaceId: _departurePlace!.placeId,
+            toPlaceId: _destinationPlace!.placeId,
+            fromCoords: _departurePlace!.coords,
+            toCoords: _destinationPlace!.coords,
+            stopsGeo: stopsGeo,
+            vehicleId: widget.draft.selectedVehicle?.id,
+            intermediateStops: stopsGeo.map((s) => s.displayLabel).toList(),
+            departureAt: depAt,
+            arrivalAt: arrAt,
+            priceRub: widget.draft.basePrice.round().clamp(0, 100000),
+            boardingMinPriceRub:
+                widget.draft.boardingMinPrice.round().clamp(0, 100000),
+            seatsTotal: widget.draft.passengerSeats.clamp(1, 60),
+            vehicleType:
+                widget.draft.vehicleType == TripVehicleType.bus ? 'bus' : 'car',
+            allowsLuggage: widget.draft.allowsLuggage,
+            allowsPets: widget.draft.allowsPets,
+            hasChildSeat: widget.draft.hasChildSeat,
+            allowsParcel: widget.draft.allowsParcel,
+            parcelSizes: widget.draft.selectedParcelSizes
+                .map((e) => e.name.toUpperCase())
+                .toList(),
+            bookingMode:
+                widget.draft.bookingType == BookingApprovalType.instant
+                    ? 'instant'
+                    : 'standard',
+          );
+
+      ref.invalidate(myDriverTripsProvider);
+      ref.invalidate(tripsSearchProvider);
+
+      widget.draft.isRoundTrip = true;
+      widget.draft.returnDepartureDate = _returnDate;
+      widget.draft.returnDepartureTime = _returnDepartureTime;
+      widget.draft.returnArrivalTime = _returnArrivalTime;
+      widget.draft.publishedTripsToday = 2;
+
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (context) => DriverTripPublishedScreen(draft: widget.draft),
+        ),
+        (route) => route.isFirst,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isPublishing = false);
+    }
   }
 
   @override
@@ -721,6 +875,18 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
                           ],
                         ),
                       ),
+                      if (_isReturnTooEarly) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Обратный выезд не может быть раньше прибытия основной поездки.',
+                          style: TextStyle(
+                            color: Color(0xFFEB4244),
+                            fontSize: 12,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 20),
 
                       // Section: Маршрут
@@ -806,26 +972,39 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
                                   // Point 1: Departure
                                   _buildRouteField(
                                     label: 'Точка посадки',
-                                    value: _departurePoint,
+                                    value: _departurePlace?.displayLabel ?? '',
                                     showBottomDivider: true,
+                                    onTap: () => _pickRoutePlace(
+                                      hintText: 'Точка посадки (город/адрес)',
+                                      initial: _departurePlace,
+                                      onPicked: (p) => _departurePlace = p,
+                                    ),
                                     onClear: () {
                                       setState(() {
-                                        _departurePoint = '';
+                                        _departurePlace = null;
                                       });
                                     },
                                   ),
 
                                   // Intermediate stops
                                   for (int i = 0;
-                                      i < _intermediateStops.length;
+                                      i < _intermediateStopPlaces.length;
                                       i++) ...[
                                     _buildRouteField(
                                       label: 'Точка посадки',
-                                      value: _intermediateStops[i],
+                                      value: _intermediateStopPlaces[i]
+                                              ?.displayLabel ??
+                                          '',
                                       showBottomDivider: true,
+                                      onTap: () => _pickRoutePlace(
+                                        hintText: 'Остановка',
+                                        initial: _intermediateStopPlaces[i],
+                                        onPicked: (p) =>
+                                            _intermediateStopPlaces[i] = p,
+                                      ),
                                       onClear: () {
                                         setState(() {
-                                          _intermediateStops.removeAt(i);
+                                          _intermediateStopPlaces.removeAt(i);
                                         });
                                       },
                                     ),
@@ -834,11 +1013,18 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
                                   // Point 2: Destination
                                   _buildRouteField(
                                     label: 'Пункт назначения',
-                                    value: _destinationPoint,
+                                    value:
+                                        _destinationPlace?.displayLabel ?? '',
                                     showBottomDivider: false,
+                                    onTap: () => _pickRoutePlace(
+                                      hintText:
+                                          'Пункт назначения (город/адрес)',
+                                      initial: _destinationPlace,
+                                      onPicked: (p) => _destinationPlace = p,
+                                    ),
                                     onClear: () {
                                       setState(() {
-                                        _destinationPoint = '';
+                                        _destinationPlace = null;
                                       });
                                     },
                                   ),
@@ -848,6 +1034,18 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
                           ],
                         ),
                       ),
+                      if (_isReturnTooEarly) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Обратный выезд не может быть раньше прибытия основной поездки.',
+                          style: TextStyle(
+                            color: Color(0xFFEB4244),
+                            fontSize: 12,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 20),
 
                       // Section: Дата и время выезда
@@ -1006,6 +1204,18 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
                           ],
                         ),
                       ),
+                      if (_isReturnTooEarly) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Обратный выезд не может быть раньше прибытия основной поездки.',
+                          style: TextStyle(
+                            color: Color(0xFFEB4244),
+                            fontSize: 12,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 20),
 
                       // Section: Примерное время прибытия
@@ -1172,66 +1382,73 @@ class _DriverReturnTripScreenState extends State<DriverReturnTripScreen> {
     required String label,
     required String value,
     required bool showBottomDivider,
+    required VoidCallback onTap,
     required VoidCallback onClear,
   }) {
-    return Container(
-      width: double.infinity,
-      height: 52,
-      decoration: BoxDecoration(
-        border: showBottomDivider
-            ? const Border(
-                bottom: BorderSide(
-                  width: 1,
-                  color: Color(0xFFE4E5E6),
-                ),
-              )
-            : null,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Color(0x7F0C0C0C),
-                    fontSize: 12,
-                    fontFamily: 'Gilroy',
-                    fontWeight: FontWeight.w400,
-                    height: 1.33,
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        height: 52,
+        decoration: BoxDecoration(
+          border: showBottomDivider
+              ? const Border(
+                  bottom: BorderSide(
+                    width: 1,
+                    color: Color(0xFFE4E5E6),
                   ),
-                ),
-                Text(
-                  value.isNotEmpty ? value : 'Не указано',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF0C0C0C),
-                    fontSize: 15,
-                    fontFamily: 'Gilroy',
-                    fontWeight: FontWeight.w400,
-                    height: 1.33,
+                )
+              : null,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: Color(0x7F0C0C0C),
+                      fontSize: 12,
+                      fontFamily: 'Gilroy',
+                      fontWeight: FontWeight.w400,
+                      height: 1.33,
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          InkWell(
-            onTap: onClear,
-            borderRadius: BorderRadius.circular(999),
-            child: const Padding(
-              padding: EdgeInsets.all(4.0),
-              child: Icon(
-                Icons.close_rounded,
-                size: 18,
-                color: Color(0xFF0C0C0C),
+                  Text(
+                    value.isNotEmpty ? value : 'Выбрать адрес',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: value.isNotEmpty
+                          ? const Color(0xFF0C0C0C)
+                          : const Color(0x7F0C0C0C),
+                      fontSize: 15,
+                      fontFamily: 'Gilroy',
+                      fontWeight: FontWeight.w400,
+                      height: 1.33,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
+            if (value.isNotEmpty)
+              InkWell(
+                onTap: onClear,
+                borderRadius: BorderRadius.circular(999),
+                child: const Padding(
+                  padding: EdgeInsets.all(4.0),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: Color(0xFF0C0C0C),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

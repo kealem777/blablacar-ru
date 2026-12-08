@@ -2,37 +2,21 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-/// Возвращает путь к аватару из макетов Figma по имени пользователя.
-String resolveAvatarAsset(String name) {
+/// Возвращает встроенный аватар ТОЛЬКО для канонических тестовых водителей из ТЗ/макета.
+/// Для всех новых и реальных пользователей без загруженного фото возвращает `null`,
+/// чтобы никогда не подставлять чужое лицо.
+String? resolveSeedAvatarAsset(String name) {
   final lower = name.trim().toLowerCase();
-  if (lower.contains('виктор')) {
+  if (lower == 'виктор орлов') {
     return 'assets/images/avatar_viktor.png';
   }
-  const femalePrefixes = [
-    'анастаси',
-    'мария',
-    'анна',
-    'елен',
-    'ольг',
-    'натал',
-    'екатерин',
-    'светлан',
-    'татьян',
-    'ирин',
-    'юли',
-    'дарь',
-    'полин',
-    'ксен',
-    'виктори',
-    'алин',
-    'софи',
-  ];
-  for (final prefix in femalePrefixes) {
-    if (lower.contains(prefix)) {
-      return 'assets/images/avatar_anastasia.png';
-    }
+  if (lower == 'алексей морозов') {
+    return 'assets/images/avatar_alexey.png';
   }
-  return 'assets/images/avatar_alexey.png';
+  if (lower == 'анастасия смирнова' || lower == 'анастасия') {
+    return 'assets/images/avatar_anastasia.png';
+  }
+  return null;
 }
 
 /// Возвращает путь к фото автомобиля или автобуса из макетов Figma.
@@ -61,8 +45,9 @@ String resolveVehicleAsset({String? modelName, bool isBus = false}) {
 
 /// Круглый аватар пользователя с поддержкой:
 /// 1) выбранного с камеры/галереи фото (`memoryBytes`),
-/// 2) сетевого фото (`avatarUrl`) с авто-подменой на фото из макета Figma,
-/// 3) встроенного фото из макетов Figma (`resolveAvatarAsset(name)`).
+/// 2) сетевого фото (`avatarUrl`),
+/// 3) встроенного фото из макетов Figma ТОЛЬКО для тестовых персонажей,
+/// 4) нейтральной заглушки (без чужого лица) для новых пользователей.
 class AppUserAvatar extends StatelessWidget {
   final String name;
   final double size;
@@ -77,9 +62,23 @@ class AppUserAvatar extends StatelessWidget {
     this.memoryBytes,
   });
 
+  Widget _neutralPlaceholder() {
+    return Container(
+      width: size,
+      height: size,
+      color: const Color(0xFFEDEEF0),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.person_rounded,
+        size: size * 0.56,
+        color: const Color(0xFF8E8E93),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final fallbackAsset = resolveAvatarAsset(name);
+    final seedAsset = resolveSeedAvatarAsset(name);
 
     Widget inner;
     if (memoryBytes != null) {
@@ -95,30 +94,31 @@ class AppUserAvatar extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => Image.asset(
-          fallbackAsset,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-        ),
+        errorBuilder: (_, _, _) => seedAsset != null
+            ? Image.asset(
+                seedAsset,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+              )
+            : _neutralPlaceholder(),
       );
-    } else {
+    } else if (seedAsset != null) {
       inner = Image.asset(
-        fallbackAsset,
+        seedAsset,
         width: size,
         height: size,
         fit: BoxFit.cover,
       );
+    } else {
+      inner = _neutralPlaceholder();
     }
 
     return ClipOval(
       child: SizedBox(
         width: size,
         height: size,
-        child: ColoredBox(
-          color: const Color(0xFFE4E5E6),
-          child: inner,
-        ),
+        child: inner,
       ),
     );
   }

@@ -1,8 +1,10 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:blablacar_ru/core/models/geo_place.dart';
 import 'package:blablacar_ru/features/trips/domain/trip_creation_draft.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_create_trip_step3_screen.dart';
+import 'package:blablacar_ru/features/trips/presentation/widgets/passenger_address_picker_sheet.dart';
 
 class DriverCreateTripStep2Screen extends StatefulWidget {
   final TripCreationDraft draft;
@@ -19,90 +21,112 @@ class DriverCreateTripStep2Screen extends StatefulWidget {
 
 class _DriverCreateTripStep2ScreenState
     extends State<DriverCreateTripStep2Screen> {
-  final TextEditingController _departureController = TextEditingController();
-  final TextEditingController _destinationController = TextEditingController();
-  final List<TextEditingController> _stopControllers = [];
-
-  final FocusNode _departureFocus = FocusNode();
-  final FocusNode _destinationFocus = FocusNode();
-  final List<FocusNode> _stopFocusNodes = [];
+  GeoPlace? _departurePlace;
+  GeoPlace? _destinationPlace;
+  final List<GeoPlace?> _stopPlaces = [];
 
   DateTime? _selectedDate;
   TimeOfDay? _departureTime;
   TimeOfDay? _arrivalTime;
-  int _seatsCount = 3;
+  int _seatsCount = 0;
 
   @override
   void initState() {
     super.initState();
-    _departureController.text = widget.draft.departurePoint;
-    _destinationController.text = widget.draft.destinationPoint;
-    _selectedDate = widget.draft.departureDate ?? DateTime.now();
-    _departureTime =
-        widget.draft.departureTime ?? const TimeOfDay(hour: 8, minute: 0);
-    _arrivalTime = widget.draft.arrivalTime ?? const TimeOfDay(hour: 8, minute: 0);
-    _seatsCount =
-        widget.draft.passengerSeats > 0 ? widget.draft.passengerSeats : 3;
-
-    for (var stop in widget.draft.intermediateStops) {
-      _stopControllers.add(TextEditingController(text: stop));
-      _stopFocusNodes.add(FocusNode());
+    _departurePlace = widget.draft.departurePlace;
+    _destinationPlace = widget.draft.destinationPlace;
+    if (widget.draft.intermediateStopPlaces.isNotEmpty) {
+      _stopPlaces.addAll(widget.draft.intermediateStopPlaces);
     }
-
-    _departureFocus.addListener(() => setState(() {}));
-    _destinationFocus.addListener(() => setState(() {}));
+    _selectedDate = widget.draft.departureDate;
+    _departureTime = widget.draft.departureTime;
+    _arrivalTime = widget.draft.arrivalTime;
+    _seatsCount = widget.draft.passengerSeats;
   }
 
-  @override
-  void dispose() {
-    _departureController.dispose();
-    _destinationController.dispose();
-    _departureFocus.dispose();
-    _destinationFocus.dispose();
-    for (var c in _stopControllers) {
-      c.dispose();
-    }
-    for (var f in _stopFocusNodes) {
-      f.dispose();
-    }
-    super.dispose();
+  DateTime? get _combinedDepartureDateTime {
+    if (_selectedDate == null || _departureTime == null) return null;
+    return DateTime(
+      _selectedDate!.year,
+      _selectedDate!.month,
+      _selectedDate!.day,
+      _departureTime!.hour,
+      _departureTime!.minute,
+    );
   }
+
+  bool get _isDepartureInPast {
+    final dt = _combinedDepartureDateTime;
+    if (dt == null) return false;
+    return dt.isBefore(DateTime.now().add(const Duration(minutes: 1)));
+  }
+
+  bool get _hasAllStopsPicked => _stopPlaces.every((p) => p != null);
 
   bool get _canProceed =>
-      _departureController.text.trim().isNotEmpty &&
-      _destinationController.text.trim().isNotEmpty &&
-      _seatsCount > 0;
+      _departurePlace != null &&
+      _destinationPlace != null &&
+      _hasAllStopsPicked &&
+      _selectedDate != null &&
+      _departureTime != null &&
+      _arrivalTime != null &&
+      _seatsCount > 0 &&
+      !_isDepartureInPast;
 
-  void _addStop() {
-    setState(() {
-      final ctrl = TextEditingController();
-      final focus = FocusNode();
-      focus.addListener(() => setState(() {}));
-      _stopControllers.add(ctrl);
-      _stopFocusNodes.add(focus);
-    });
+  Future<void> _pickDeparturePlace() async {
+    final picked = await showPlacePickerSheet(
+      context,
+      initialQuery: _departurePlace?.title ?? '',
+      hintText: 'Откуда (город или адрес)',
+    );
+    if (picked != null && mounted) {
+      setState(() => _departurePlace = picked);
+    }
+  }
+
+  Future<void> _pickDestinationPlace() async {
+    final picked = await showPlacePickerSheet(
+      context,
+      initialQuery: _destinationPlace?.title ?? '',
+      hintText: 'Куда (город или адрес)',
+    );
+    if (picked != null && mounted) {
+      setState(() => _destinationPlace = picked);
+    }
+  }
+
+  Future<void> _addAndPickStop() async {
+    final picked = await showPlacePickerSheet(
+      context,
+      hintText: 'Промежуточная остановка',
+    );
+    if (picked != null && mounted) {
+      setState(() => _stopPlaces.add(picked));
+    }
+  }
+
+  Future<void> _pickExistingStop(int index) async {
+    final picked = await showPlacePickerSheet(
+      context,
+      initialQuery: _stopPlaces[index]?.title ?? '',
+      hintText: 'Остановка ${index + 1}',
+    );
+    if (picked != null && mounted) {
+      setState(() => _stopPlaces[index] = picked);
+    }
   }
 
   void _removeStop(int index) {
-    setState(() {
-      _stopControllers[index].dispose();
-      _stopControllers.removeAt(index);
-      _stopFocusNodes[index].dispose();
-      _stopFocusNodes.removeAt(index);
-    });
+    setState(() => _stopPlaces.removeAt(index));
   }
 
-  void _selectSavedRoute(String from, String to) {
-    setState(() {
-      _departureController.text = from;
-      _destinationController.text = to;
-    });
-  }
-
-  // BottomSheet: Выбрать дату (Заказ 6)
   void _showDatePickerBottomSheet() {
     final now = DateTime.now();
-    DateTime tempSelected = _selectedDate ?? now;
+    final minDay = DateTime(now.year, now.month, now.day);
+    final maxDay = minDay.add(const Duration(days: 60));
+
+    DateTime tempSelected = _selectedDate ?? minDay;
+    if (tempSelected.isBefore(minDay)) tempSelected = minDay;
     DateTime viewingMonth = DateTime(tempSelected.year, tempSelected.month, 1);
 
     showModalBottomSheet(
@@ -112,16 +136,28 @@ class _DriverCreateTripStep2ScreenState
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            final monthNames = [
-              'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
-              'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
+            const monthNames = [
+              'Январь',
+              'Февраль',
+              'Март',
+              'Апрель',
+              'Май',
+              'Июнь',
+              'Июль',
+              'Август',
+              'Сентябрь',
+              'Октябрь',
+              'Ноябрь',
+              'Декабрь',
             ];
-            final weekDays = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'];
+            const weekDays = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'];
 
             final firstDayOfMonth = viewingMonth;
             final daysInMonth =
                 DateTime(viewingMonth.year, viewingMonth.month + 1, 0).day;
             final startOffset = firstDayOfMonth.weekday - 1;
+            final minMonth = DateTime(minDay.year, minDay.month, 1);
+            final maxMonth = DateTime(maxDay.year, maxDay.month, 1);
 
             return Container(
               decoration: const BoxDecoration(
@@ -175,61 +211,61 @@ class _DriverCreateTripStep2ScreenState
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
-                              children: [
-                                Text(
-                                  '${monthNames[viewingMonth.month - 1]} ${viewingMonth.year}',
-                                  style: const TextStyle(
-                                    color: Color(0xFF0C0C0C),
-                                    fontSize: 17,
-                                    fontFamily: 'Gilroy',
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  Icons.chevron_right,
-                                  size: 18,
-                                  color: Color(0xFF0C0C0C),
-                                ),
-                              ],
+                            Text(
+                              '${monthNames[viewingMonth.month - 1]} ${viewingMonth.year}',
+                              style: const TextStyle(
+                                color: Color(0xFF0C0C0C),
+                                fontSize: 17,
+                                fontFamily: 'Gilroy',
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                             Row(
                               children: [
                                 InkWell(
-                                  onTap: () {
-                                    setModalState(() {
-                                      viewingMonth = DateTime(
-                                          viewingMonth.year,
-                                          viewingMonth.month - 1,
-                                          1);
-                                    });
-                                  },
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(4),
+                                  onTap: viewingMonth.isAfter(minMonth)
+                                      ? () {
+                                          setModalState(() {
+                                            viewingMonth = DateTime(
+                                              viewingMonth.year,
+                                              viewingMonth.month - 1,
+                                              1,
+                                            );
+                                          });
+                                        }
+                                      : null,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
                                     child: Icon(
                                       Icons.chevron_left,
                                       size: 22,
-                                      color: Color(0xFF0C0C0C),
+                                      color: viewingMonth.isAfter(minMonth)
+                                          ? const Color(0xFF0C0C0C)
+                                          : const Color(0xFFCACBCE),
                                     ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 InkWell(
-                                  onTap: () {
-                                    setModalState(() {
-                                      viewingMonth = DateTime(
-                                          viewingMonth.year,
-                                          viewingMonth.month + 1,
-                                          1);
-                                    });
-                                  },
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(4),
+                                  onTap: viewingMonth.isBefore(maxMonth)
+                                      ? () {
+                                          setModalState(() {
+                                            viewingMonth = DateTime(
+                                              viewingMonth.year,
+                                              viewingMonth.month + 1,
+                                              1,
+                                            );
+                                          });
+                                        }
+                                      : null,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
                                     child: Icon(
                                       Icons.chevron_right,
                                       size: 22,
-                                      color: Color(0xFF0C0C0C),
+                                      color: viewingMonth.isBefore(maxMonth)
+                                          ? const Color(0xFF0C0C0C)
+                                          : const Color(0xFFCACBCE),
                                     ),
                                   ),
                                 ),
@@ -273,16 +309,16 @@ class _DriverCreateTripStep2ScreenState
                             }
                             final day = index - startOffset + 1;
                             final date = DateTime(
-                                viewingMonth.year, viewingMonth.month, day);
+                              viewingMonth.year,
+                              viewingMonth.month,
+                              day,
+                            );
                             final isSelected = date.year == tempSelected.year &&
                                 date.month == tempSelected.month &&
                                 date.day == tempSelected.day;
 
-                            final isPast = date.isBefore(
-                                DateTime(now.year, now.month, now.day));
-                            final isTooFar = date.isAfter(DateTime(
-                                    now.year, now.month, now.day)
-                                .add(const Duration(days: 3)));
+                            final isPast = date.isBefore(minDay);
+                            final isTooFar = date.isAfter(maxDay);
                             final isAllowed = !isPast && !isTooFar;
 
                             return InkWell(
@@ -311,9 +347,9 @@ class _DriverCreateTripStep2ScreenState
                                             ? const Color(0xFF0C0C0C)
                                             : const Color(0xFFCACBCE),
                                     fontSize: 16,
-                                    fontFamily: 'SF Pro',
+                                    fontFamily: 'Gilroy',
                                     fontWeight: isSelected
-                                        ? FontWeight.w600
+                                        ? FontWeight.w700
                                         : FontWeight.w400,
                                   ),
                                 ),
@@ -363,211 +399,201 @@ class _DriverCreateTripStep2ScreenState
     );
   }
 
-  // BottomSheet: Выбрать время (Заказ 7) - выбор времени кратно 30 мин
   void _showTimePickerBottomSheet({required bool isArrival}) {
     final current = isArrival ? _arrivalTime : _departureTime;
-    int tempHour = current?.hour ?? 8;
+    final defaultHour = isArrival
+        ? ((_departureTime?.hour ?? DateTime.now().hour) + 2) % 24
+        : (DateTime.now().hour + 1) % 24;
+    int tempHour = current?.hour ?? defaultHour;
     int tempMinute = (current != null && current.minute >= 30) ? 30 : 0;
 
     final hourList = List.generate(24, (i) => i);
     final minuteList = [0, 30];
 
-    final hourInitIndex = hourList.indexOf(tempHour);
-    final minuteInitIndex = minuteList.indexOf(tempMinute);
-
     final hourController =
-        FixedExtentScrollController(initialItem: hourInitIndex >= 0 ? hourInitIndex : 8);
+        FixedExtentScrollController(initialItem: hourList.indexOf(tempHour));
     final minuteController =
-        FixedExtentScrollController(initialItem: minuteInitIndex >= 0 ? minuteInitIndex : 0);
+        FixedExtentScrollController(initialItem: minuteList.indexOf(tempMinute));
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFFF1F2F3),
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(16),
-                  topRight: Radius.circular(16),
+        return Container(
+          decoration: const BoxDecoration(
+            color: Color(0xFFF1F2F3),
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(16),
+              topRight: Radius.circular(16),
+            ),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            8,
+            16,
+            8 + MediaQuery.of(ctx).padding.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 43,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFCACBCE),
+                  borderRadius: BorderRadius.circular(16),
                 ),
               ),
-              padding: EdgeInsets.fromLTRB(
-                16,
-                8,
-                16,
-                8 + MediaQuery.of(ctx).padding.bottom,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 43,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFCACBCE),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
+              const SizedBox(height: 12),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Выбрать время',
+                  style: TextStyle(
+                    color: Color(0xFF0C0C0C),
+                    fontSize: 17,
+                    fontFamily: 'Gilroy',
+                    fontWeight: FontWeight.w700,
+                    height: 1.29,
                   ),
-                  const SizedBox(height: 12),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Выбрать время',
-                      style: TextStyle(
-                        color: Color(0xFF0C0C0C),
-                        fontSize: 17,
-                        fontFamily: 'Gilroy',
-                        fontWeight: FontWeight.w700,
-                        height: 1.29,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                height: 178,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      height: 34,
+                      margin: const EdgeInsets.symmetric(horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0x14747480),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Drum Wheel Picker matching Figma (Заказ 7)
-                  Container(
-                    width: double.infinity,
-                    height: 178,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Stack(
-                      alignment: Alignment.center,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        // Selected highlight row
-                        Container(
-                          width: double.infinity,
-                          height: 34,
-                          margin: const EdgeInsets.symmetric(horizontal: 8),
-                          decoration: BoxDecoration(
-                            color: const Color(0x14747480),
-                            borderRadius: BorderRadius.circular(8),
+                        SizedBox(
+                          width: 80,
+                          height: 178,
+                          child: CupertinoPicker(
+                            scrollController: hourController,
+                            itemExtent: 34,
+                            selectionOverlay: const SizedBox(),
+                            onSelectedItemChanged: (idx) {
+                              tempHour = hourList[idx];
+                            },
+                            children: hourList.map((h) {
+                              return Center(
+                                child: Text(
+                                  '$h',
+                                  textAlign: TextAlign.right,
+                                  style: const TextStyle(
+                                    color: Color(0xFF0C0C0C),
+                                    fontSize: 22,
+                                    fontFamily: 'Gilroy',
+                                    fontWeight: FontWeight.w400,
+                                    letterSpacing: 2.0,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
                           ),
                         ),
-                        // Wheel Pickers for Hour & Minute
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            // Hour Wheel
-                            SizedBox(
-                              width: 80,
-                              height: 178,
-                              child: CupertinoPicker(
-                                scrollController: hourController,
-                                itemExtent: 34,
-                                selectionOverlay: const SizedBox(),
-                                onSelectedItemChanged: (idx) {
-                                  tempHour = hourList[idx];
-                                },
-                                children: hourList.map((h) {
-                                  return Center(
-                                    child: Text(
-                                      '$h',
-                                      textAlign: TextAlign.right,
-                                      style: const TextStyle(
-                                        color: Color(0xFF0C0C0C),
-                                        fontSize: 22,
-                                        fontFamily: 'SF Pro Display',
-                                        fontWeight: FontWeight.w400,
-                                        letterSpacing: 2.35,
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            // Minute Wheel (00, 30 per spec)
-                            SizedBox(
-                              width: 80,
-                              height: 178,
-                              child: CupertinoPicker(
-                                scrollController: minuteController,
-                                itemExtent: 34,
-                                selectionOverlay: const SizedBox(),
-                                onSelectedItemChanged: (idx) {
-                                  tempMinute = minuteList[idx];
-                                },
-                                children: minuteList.map((m) {
-                                  return Center(
-                                    child: Text(
-                                      m == 0 ? '00' : '30',
-                                      style: const TextStyle(
-                                        color: Color(0xFF0C0C0C),
-                                        fontSize: 22,
-                                        fontFamily: 'SF Pro Display',
-                                        fontWeight: FontWeight.w400,
-                                        letterSpacing: 2.35,
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                            ),
-                          ],
+                        const SizedBox(width: 16),
+                        SizedBox(
+                          width: 80,
+                          height: 178,
+                          child: CupertinoPicker(
+                            scrollController: minuteController,
+                            itemExtent: 34,
+                            selectionOverlay: const SizedBox(),
+                            onSelectedItemChanged: (idx) {
+                              tempMinute = minuteList[idx];
+                            },
+                            children: minuteList.map((m) {
+                              return Center(
+                                child: Text(
+                                  m == 0 ? '00' : '30',
+                                  style: const TextStyle(
+                                    color: Color(0xFF0C0C0C),
+                                    fontSize: 22,
+                                    fontFamily: 'Gilroy',
+                                    fontWeight: FontWeight.w400,
+                                    letterSpacing: 2.0,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
                         ),
                       ],
                     ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Button "Выбрать время"
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1EB74D),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () {
-                        final picked = TimeOfDay(hour: tempHour, minute: tempMinute);
-                        setState(() {
-                          if (isArrival) {
-                            _arrivalTime = picked;
-                          } else {
-                            _departureTime = picked;
-                          }
-                        });
-                        Navigator.pop(ctx);
-                      },
-                      child: const Text(
-                        'Выбрать время',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontFamily: 'Gilroy',
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1EB74D),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                ],
+                  onPressed: () {
+                    final picked = TimeOfDay(hour: tempHour, minute: tempMinute);
+                    setState(() {
+                      if (isArrival) {
+                        _arrivalTime = picked;
+                      } else {
+                        _departureTime = picked;
+                      }
+                    });
+                    Navigator.pop(ctx);
+                  },
+                  child: const Text(
+                    'Выбрать время',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontFamily: 'Gilroy',
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               ),
-            );
-          },
+              const SizedBox(height: 16),
+            ],
+          ),
         );
       },
     );
   }
 
   void _onNext() {
-    widget.draft.departurePoint = _departureController.text.trim();
-    widget.draft.destinationPoint = _destinationController.text.trim();
-    widget.draft.intermediateStops = _stopControllers
-        .map((c) => c.text.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
+    if (!_canProceed) return;
+
+    final validStops = _stopPlaces.whereType<GeoPlace>().toList();
+    widget.draft.departurePlace = _departurePlace;
+    widget.draft.destinationPlace = _destinationPlace;
+    widget.draft.intermediateStopPlaces = List<GeoPlace?>.from(validStops);
+    widget.draft.departurePoint = _departurePlace!.displayLabel;
+    widget.draft.destinationPoint = _destinationPlace!.displayLabel;
+    widget.draft.intermediateStops =
+        validStops.map((s) => s.displayLabel).toList();
     widget.draft.departureDate = _selectedDate;
     widget.draft.departureTime = _departureTime;
     widget.draft.arrivalTime = _arrivalTime;
@@ -587,7 +613,6 @@ class _DriverCreateTripStep2ScreenState
     return '${time.hour}:$minuteStr';
   }
 
-  // Format matching Figma "04.06.2026"
   String _formatDate(DateTime? date) {
     if (date == null) return '';
     final d = date.day.toString().padLeft(2, '0');
@@ -595,104 +620,106 @@ class _DriverCreateTripStep2ScreenState
     return '$d.$m.${date.year}';
   }
 
-  Widget _buildField({
-    required TextEditingController controller,
-    required FocusNode focusNode,
+  Widget _buildPlaceTapField({
+    required GeoPlace? place,
     required String activeLabel,
     required String hintText,
-    required VoidCallback onChanged,
-    required VoidCallback onClear,
+    required VoidCallback onTap,
+    VoidCallback? onClear,
+    bool showDivider = true,
   }) {
-    final hasText = controller.text.isNotEmpty;
-    final isFocused = focusNode.hasFocus;
-    final showFloatingLabel = hasText || isFocused;
+    final hasValue = place != null;
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: isFocused ? const Color(0xFF0C0C0C) : const Color(0xFFE4E5E6),
-            width: isFocused ? 1.5 : 1.0,
-          ),
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 52,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          border: showDivider
+              ? const Border(
+                  bottom: BorderSide(
+                    color: Color(0xFFE4E5E6),
+                    width: 1,
+                  ),
+                )
+              : null,
         ),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (showFloatingLabel)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: Text(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (hasValue)
+                    Text(
                       activeLabel,
-                      style: TextStyle(
-                        color: isFocused
-                            ? const Color(0xFF0C0C0C)
-                            : const Color(0x7F0C0C0C),
+                      style: const TextStyle(
+                        color: Color(0x7F0C0C0C),
                         fontSize: 12,
                         fontFamily: 'Gilroy',
                         fontWeight: FontWeight.w400,
                         height: 1.33,
                       ),
                     ),
-                  ),
-                TextField(
-                  controller: controller,
-                  focusNode: focusNode,
-                  cursorColor: const Color(0xFF0C0C0C),
-                  cursorWidth: 1.5,
-                  cursorRadius: const Radius.circular(1),
-                  style: const TextStyle(
-                    color: Color(0xFF0C0C0C),
-                    fontSize: 15,
-                    fontFamily: 'Gilroy',
-                    fontWeight: FontWeight.w400,
-                    height: 1.33,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: showFloatingLabel ? null : hintText,
-                    hintStyle: const TextStyle(
-                      color: Color(0x7F0C0C0C),
+                  Text(
+                    hasValue ? place.displayLabel : hintText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: hasValue
+                          ? const Color(0xFF0C0C0C)
+                          : const Color(0x7F0C0C0C),
                       fontSize: 15,
                       fontFamily: 'Gilroy',
                       fontWeight: FontWeight.w400,
                       height: 1.33,
                     ),
-                    isDense: true,
-                    contentPadding: EdgeInsets.zero,
-                    border: InputBorder.none,
                   ),
-                  onChanged: (_) => onChanged(),
-                ),
-              ],
-            ),
-          ),
-          if (hasText)
-            GestureDetector(
-              onTap: onClear,
-              child: const Padding(
-                padding: EdgeInsets.only(left: 4, right: 2),
-                child: Icon(
-                  Icons.close,
-                  size: 18,
-                  color: Color(0xFF0C0C0C),
-                ),
+                ],
               ),
             ),
-        ],
+            if (onClear != null && (hasValue || activeLabel == 'Остановка'))
+              GestureDetector(
+                onTap: onClear,
+                child: const Padding(
+                  padding: EdgeInsets.only(left: 6, right: 2),
+                  child: Icon(
+                    Icons.close,
+                    size: 18,
+                    color: Color(0xFF0C0C0C),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDashedConnector() {
+    return SizedBox(
+      width: 10,
+      height: 42,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: List.generate(
+          5,
+          (_) => Container(
+            width: 1.5,
+            height: 4,
+            color: const Color(0xFF0C0C0C),
+          ),
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final maxSeats = _draftMaxSeats(widget.draft.vehicleType);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
@@ -703,7 +730,7 @@ class _DriverCreateTripStep2ScreenState
         body: SafeArea(
           child: Column(
             children: [
-              // Header matching Figma: round back button + "Новый заказ"
+              // Header matching Figma
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.only(bottom: 12),
@@ -735,7 +762,7 @@ class _DriverCreateTripStep2ScreenState
                           child: const Icon(
                             Icons.arrow_back_ios_new_rounded,
                             size: 18,
-                            color: Color(0xFF1EB74D),
+                            color: Color(0xFF0C0C0C),
                           ),
                         ),
                       ),
@@ -766,10 +793,9 @@ class _DriverCreateTripStep2ScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Step Indicator: "Шаг 2 из 4"
-                      Align(
+                      const Align(
                         alignment: Alignment.centerRight,
-                        child: const Text(
+                        child: Text(
                           'Шаг 2 из 6',
                           style: TextStyle(
                             color: Color(0xFF0C0C0C),
@@ -780,10 +806,9 @@ class _DriverCreateTripStep2ScreenState
                           ),
                         ),
                       ),
-
                       const SizedBox(height: 12),
 
-                      // Section 1: Маршрут
+                      // Section 1: Маршрут (без самодеятельного блока сохранённых маршрутов)
                       const Text(
                         'Маршрут',
                         style: TextStyle(
@@ -810,13 +835,11 @@ class _DriverCreateTripStep2ScreenState
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // Route visual indicator
                                 Padding(
                                   padding:
-                                      const EdgeInsets.only(top: 18, right: 12),
+                                      const EdgeInsets.only(top: 21, right: 12),
                                   child: Column(
                                     children: [
-                                      // Start: Black square
                                       Container(
                                         width: 10,
                                         height: 10,
@@ -826,15 +849,10 @@ class _DriverCreateTripStep2ScreenState
                                               BorderRadius.circular(2),
                                         ),
                                       ),
-                                      Container(
-                                        width: 1.5,
-                                        height: 38,
-                                        color: const Color(0xFFCACBCE),
-                                      ),
-                                      // Intermediate stops dots if present
                                       for (int i = 0;
-                                          i < _stopControllers.length;
+                                          i < _stopPlaces.length;
                                           i++) ...[
+                                        _buildDashedConnector(),
                                         Container(
                                           width: 10,
                                           height: 10,
@@ -843,13 +861,8 @@ class _DriverCreateTripStep2ScreenState
                                             shape: BoxShape.circle,
                                           ),
                                         ),
-                                        Container(
-                                          width: 1.5,
-                                          height: 38,
-                                          color: const Color(0xFFCACBCE),
-                                        ),
                                       ],
-                                      // End: Black outlined square
+                                      _buildDashedConnector(),
                                       Container(
                                         width: 10,
                                         height: 10,
@@ -865,69 +878,56 @@ class _DriverCreateTripStep2ScreenState
                                     ],
                                   ),
                                 ),
-
-                                // Fields column
                                 Expanded(
                                   child: Column(
                                     children: [
-                                      // Departure field
-                                      _buildField(
-                                        controller: _departureController,
-                                        focusNode: _departureFocus,
-                                        activeLabel: 'Точка посадки',
+                                      _buildPlaceTapField(
+                                        place: _departurePlace,
+                                        activeLabel: 'Откуда',
                                         hintText: 'Откуда',
-                                        onChanged: () => setState(() {}),
-                                        onClear: () {
-                                          _departureController.clear();
-                                          setState(() {});
-                                        },
+                                        onTap: _pickDeparturePlace,
+                                        onClear: _departurePlace != null
+                                            ? () => setState(
+                                                  () => _departurePlace = null,
+                                                )
+                                            : null,
                                       ),
-                                      const SizedBox(height: 8),
-
-                                      // Intermediate stops
                                       for (int i = 0;
-                                          i < _stopControllers.length;
-                                          i++) ...[
-                                        _buildField(
-                                          controller: _stopControllers[i],
-                                          focusNode: _stopFocusNodes[i],
-                                          activeLabel: 'Точка посадки',
+                                          i < _stopPlaces.length;
+                                          i++)
+                                        _buildPlaceTapField(
+                                          place: _stopPlaces[i],
+                                          activeLabel: 'Остановка',
                                           hintText: 'Остановка ${i + 1}',
-                                          onChanged: () => setState(() {}),
+                                          onTap: () => _pickExistingStop(i),
                                           onClear: () => _removeStop(i),
                                         ),
-                                        const SizedBox(height: 8),
-                                      ],
-
-                                      // Destination field
-                                      _buildField(
-                                        controller: _destinationController,
-                                        focusNode: _destinationFocus,
-                                        activeLabel: 'Пункт назначения',
-                                        hintText: 'Пункт назначения',
-                                        onChanged: () => setState(() {}),
-                                        onClear: () {
-                                          _destinationController.clear();
-                                          setState(() {});
-                                        },
+                                      _buildPlaceTapField(
+                                        place: _destinationPlace,
+                                        activeLabel: 'Куда',
+                                        hintText: 'Куда',
+                                        showDivider: false,
+                                        onTap: _pickDestinationPlace,
+                                        onClear: _destinationPlace != null
+                                            ? () => setState(
+                                                  () => _destinationPlace = null,
+                                                )
+                                            : null,
                                       ),
                                     ],
                                   ),
                                 ),
                               ],
                             ),
-
                             const SizedBox(height: 12),
-
-                            // "+ Добавить остановку" Button
                             InkWell(
-                              onTap: _addStop,
+                              onTap: _addAndPickStop,
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
                                 height: 32,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
-                                  vertical: 8,
+                                  vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(8),
@@ -936,9 +936,9 @@ class _DriverCreateTripStep2ScreenState
                                     width: 1,
                                   ),
                                 ),
-                                child: Row(
+                                child: const Row(
                                   mainAxisSize: MainAxisSize.min,
-                                  children: const [
+                                  children: [
                                     Icon(
                                       Icons.add,
                                       size: 14,
@@ -987,96 +987,111 @@ class _DriverCreateTripStep2ScreenState
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Date field
-                            Expanded(
-                              child: InkWell(
-                                onTap: _showDatePickerBottomSheet,
-                                child: Container(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 8),
-                                  decoration: const BoxDecoration(
-                                    border: Border(
-                                      bottom: BorderSide(
-                                        color: Color(0xFFE4E5E6),
-                                        width: 1,
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: _showDatePickerBottomSheet,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 8),
+                                      decoration: const BoxDecoration(
+                                        border: Border(
+                                          bottom: BorderSide(
+                                            color: Color(0xFFE4E5E6),
+                                            width: 1,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            _selectedDate != null
+                                                ? _formatDate(_selectedDate)
+                                                : 'Дата',
+                                            style: TextStyle(
+                                              color: _selectedDate != null
+                                                  ? const Color(0xFF0C0C0C)
+                                                  : const Color(0x7F0C0C0C),
+                                              fontSize: 15,
+                                              fontFamily: 'Gilroy',
+                                              fontWeight: FontWeight.w400,
+                                              height: 1.33,
+                                            ),
+                                          ),
+                                          const Icon(
+                                            Icons.calendar_today_outlined,
+                                            size: 18,
+                                            color: Color(0xFF95969C),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        _selectedDate != null
-                                            ? _formatDate(_selectedDate)
-                                            : 'Дата',
-                                        style: TextStyle(
-                                          color: _selectedDate != null
-                                              ? const Color(0xFF0C0C0C)
-                                              : const Color(0x7F0C0C0C),
-                                          fontSize: 15,
-                                          fontFamily: 'Gilroy',
-                                          fontWeight: FontWeight.w400,
-                                          height: 1.33,
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => _showTimePickerBottomSheet(
+                                        isArrival: false),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 8),
+                                      decoration: const BoxDecoration(
+                                        border: Border(
+                                          bottom: BorderSide(
+                                            color: Color(0xFFE4E5E6),
+                                            width: 1,
+                                          ),
                                         ),
                                       ),
-                                      const Icon(
-                                        Icons.calendar_today_outlined,
-                                        size: 18,
-                                        color: Color(0xFF95969C),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            // Time field
-                            Expanded(
-                              child: InkWell(
-                                onTap: () => _showTimePickerBottomSheet(
-                                    isArrival: false),
-                                child: Container(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 8),
-                                  decoration: const BoxDecoration(
-                                    border: Border(
-                                      bottom: BorderSide(
-                                        color: Color(0xFFE4E5E6),
-                                        width: 1,
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            _departureTime != null
+                                                ? _formatTime(_departureTime)
+                                                : 'Время',
+                                            style: TextStyle(
+                                              color: _departureTime != null
+                                                  ? const Color(0xFF0C0C0C)
+                                                  : const Color(0x7F0C0C0C),
+                                              fontSize: 15,
+                                              fontFamily: 'Gilroy',
+                                              fontWeight: FontWeight.w400,
+                                              height: 1.33,
+                                            ),
+                                          ),
+                                          const Icon(
+                                            Icons.access_time_rounded,
+                                            size: 18,
+                                            color: Color(0xFF95969C),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        _departureTime != null
-                                            ? _formatTime(_departureTime)
-                                            : 'Время',
-                                        style: TextStyle(
-                                          color: _departureTime != null
-                                              ? const Color(0xFF0C0C0C)
-                                              : const Color(0x7F0C0C0C),
-                                          fontSize: 15,
-                                          fontFamily: 'Gilroy',
-                                          fontWeight: FontWeight.w400,
-                                          height: 1.33,
-                                        ),
-                                      ),
-                                      const Icon(
-                                        Icons.access_time_rounded,
-                                        size: 18,
-                                        color: Color(0xFF95969C),
-                                      ),
-                                    ],
-                                  ),
+                                ),
+                              ],
+                            ),
+                            if (_isDepartureInPast) ...[
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Время выезда уже прошло. Выберите будущее время.',
+                                style: TextStyle(
+                                  color: Color(0xFFEB4244),
+                                  fontSize: 12,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),
@@ -1118,8 +1133,7 @@ class _DriverCreateTripStep2ScreenState
                               ),
                             ),
                             child: Row(
-                              mainAxisAlignment:
-                                  MainAxisAlignment.spaceBetween,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
                                   _arrivalTime != null
@@ -1170,8 +1184,7 @@ class _DriverCreateTripStep2ScreenState
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceBetween,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const Text(
                               'Количество мест:',
@@ -1185,7 +1198,6 @@ class _DriverCreateTripStep2ScreenState
                             ),
                             Row(
                               children: [
-                                // Minus button
                                 InkWell(
                                   onTap: () {
                                     if (_seatsCount > 0) {
@@ -1204,8 +1216,7 @@ class _DriverCreateTripStep2ScreenState
                                         color: const Color(0xFFE4E5E6),
                                         width: 1,
                                       ),
-                                      borderRadius:
-                                          BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Center(
                                       child: Icon(
@@ -1231,10 +1242,9 @@ class _DriverCreateTripStep2ScreenState
                                     ),
                                   ),
                                 ),
-                                // Plus button
                                 InkWell(
                                   onTap: () {
-                                    if (_seatsCount < 8) {
+                                    if (_seatsCount < maxSeats) {
                                       setState(() => _seatsCount++);
                                     }
                                   },
@@ -1243,9 +1253,10 @@ class _DriverCreateTripStep2ScreenState
                                     width: 40,
                                     height: 40,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF0C0C0C),
-                                      borderRadius:
-                                          BorderRadius.circular(12),
+                                      color: _seatsCount < maxSeats
+                                          ? const Color(0xFF0C0C0C)
+                                          : const Color(0xFFE4E5E6),
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: const Center(
                                       child: Icon(
@@ -1262,151 +1273,6 @@ class _DriverCreateTripStep2ScreenState
                         ),
                       ),
 
-                      const SizedBox(height: 16),
-
-                      // Section 5: Мои сохранённые маршруты
-                      const Text(
-                        'Мои сохранённые маршруты',
-                        style: TextStyle(
-                          color: Color(0xFF0C0C0C),
-                          fontSize: 15,
-                          fontFamily: 'Gilroy',
-                          fontWeight: FontWeight.w600,
-                          height: 1.33,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Column(
-                          children: [
-                            // Saved route 1: Минск → Брест
-                            InkWell(
-                              onTap: () => _selectSavedRoute(
-                                  'Минск, пр. Победителей 1',
-                                  'Брест, автовокзал'),
-                              borderRadius: BorderRadius.circular(12),
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: const Color(0xFFE4E5E6),
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Container(
-                                          width: 32,
-                                          height: 32,
-                                          decoration: const BoxDecoration(
-                                            color: Color(0xFFF3F3F3),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: const Icon(
-                                            Icons.near_me_outlined,
-                                            size: 16,
-                                            color: Color(0xFF0C0C0C),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        const Text(
-                                          'Минск → Брест',
-                                          style: TextStyle(
-                                            color: Color(0xFF0C0C0C),
-                                            fontSize: 15,
-                                            fontFamily: 'Gilroy',
-                                            fontWeight: FontWeight.w600,
-                                            height: 1.33,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const Icon(
-                                      Icons.chevron_right_rounded,
-                                      size: 20,
-                                      color: Color(0xFF95969C),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 8),
-
-                            // Saved route 2: Минск → Гомель
-                            InkWell(
-                              onTap: () => _selectSavedRoute(
-                                  'Минск, ул. Комсомольская', 'Гомель, вокзал'),
-                              borderRadius: BorderRadius.circular(12),
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: const Color(0xFFE4E5E6),
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Container(
-                                          width: 32,
-                                          height: 32,
-                                          decoration: const BoxDecoration(
-                                            color: Color(0xFFF3F3F3),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: const Icon(
-                                            Icons.near_me_outlined,
-                                            size: 16,
-                                            color: Color(0xFF0C0C0C),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        const Text(
-                                          'Минск → Гомель',
-                                          style: TextStyle(
-                                            color: Color(0xFF0C0C0C),
-                                            fontSize: 15,
-                                            fontFamily: 'Gilroy',
-                                            fontWeight: FontWeight.w600,
-                                            height: 1.33,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const Icon(
-                                      Icons.chevron_right_rounded,
-                                      size: 20,
-                                      color: Color(0xFF95969C),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
                       const SizedBox(height: 24),
                     ],
                   ),
@@ -1414,61 +1280,64 @@ class _DriverCreateTripStep2ScreenState
               ),
 
               // Sticky Bottom Button "Далее"
-              if (bottomInset == 0)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      top: BorderSide(
-                        color: Color(0xFFE4E5E6),
-                        width: 1,
-                      ),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF1F2F3),
+                  border: Border(
+                    top: BorderSide(
+                      color: Color(0xFFE4E5E6),
+                      width: 1,
                     ),
                   ),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _canProceed
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _canProceed
+                          ? const Color(0xFF1EB74D)
+                          : const Color(0xFFF1F2F3),
+                      foregroundColor: _canProceed
+                          ? Colors.white
+                          : const Color(0x7F0C0C0C),
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
+                      side: BorderSide(
+                        color: _canProceed
                             ? const Color(0xFF1EB74D)
-                            : const Color(0xFFF1F2F3),
-                        foregroundColor: _canProceed
+                            : const Color(0xFFE4E5E6),
+                        width: 1,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: _canProceed ? _onNext : null,
+                    child: Text(
+                      'Далее',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontFamily: 'Gilroy',
+                        fontWeight: FontWeight.w600,
+                        color: _canProceed
                             ? Colors.white
                             : const Color(0x7F0C0C0C),
-                        elevation: 0,
-                        shadowColor: Colors.transparent,
-                        side: BorderSide(
-                          color: _canProceed
-                              ? const Color(0xFF1EB74D)
-                              : const Color(0xFFE4E5E6),
-                          width: 1,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: _canProceed ? _onNext : null,
-                      child: Text(
-                        'Далее',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontFamily: 'Gilroy',
-                          fontWeight: FontWeight.w600,
-                          color: _canProceed
-                              ? Colors.white
-                              : const Color(0x7F0C0C0C),
-                          height: 1.33,
-                        ),
+                        height: 1.33,
                       ),
                     ),
                   ),
                 ),
+              ),
             ],
           ),
         ),
       ),
     );
   }
+
+  int _draftMaxSeats(TripVehicleType type) =>
+      type == TripVehicleType.bus ? 50 : 8;
 }

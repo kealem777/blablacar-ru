@@ -10,21 +10,30 @@ import { antiBotGuard } from '../middleware/antibot.middleware';
 
 const router = Router();
 
-const coordsSchema = z
-  .object({
-    lat: z.number().min(-90).max(90),
-    lng: z.number().min(-180).max(180),
-  })
-  .nullable()
-  .optional();
+const coordsSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+
+const stopGeoSchema = z.object({
+  name: z.string().trim().min(1).max(150),
+  place_id: z.string().trim().max(200).optional(),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
 
 const createTripSchema = z.object({
   vehicle_type: z.enum(['car', 'bus']).default('car'),
-  from_settlement: z.string().min(2).max(150),
-  to_settlement: z.string().min(2).max(150),
+  vehicle_id: z.string().uuid().nullable().optional(),
+  from_settlement: z.string().trim().min(2).max(150),
+  to_settlement: z.string().trim().min(2).max(150),
+  from_place_id: z.string().trim().min(2).max(200).optional(),
+  to_place_id: z.string().trim().min(2).max(200).optional(),
   intermediate_stops: z.array(z.string().max(150)).max(15).optional(),
+  stops_geo: z.array(stopGeoSchema).max(15).optional(),
   from_coords: coordsSchema,
   to_coords: coordsSchema,
+  segment_prices: z.record(z.string(), z.number().min(0).max(100000)).optional(),
   departure_at: z.string().datetime({ offset: true }),
   arrival_at: z.string().datetime({ offset: true }).nullable().optional(),
   price_rub: z.number().int().min(0).max(100000),
@@ -43,6 +52,13 @@ const createTripSchema = z.object({
 const searchTripsQuerySchema = z.object({
   from: z.string().max(150).optional(),
   to: z.string().max(150).optional(),
+  from_place_id: z.string().max(200).optional(),
+  from_lat: z.coerce.number().min(-90).max(90).optional(),
+  from_lng: z.coerce.number().min(-180).max(180).optional(),
+  to_place_id: z.string().max(200).optional(),
+  to_lat: z.coerce.number().min(-90).max(90).optional(),
+  to_lng: z.coerce.number().min(-180).max(180).optional(),
+  radius_km: z.coerce.number().min(1).max(200).default(25),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   seats: z.coerce.number().int().min(1).max(60).optional(),
   vehicle_type: z.enum(['car', 'bus']).optional(),
@@ -58,6 +74,13 @@ router.get('/', async (req, res, next) => {
     const result = await tripsService.searchTrips({
       from: q.from,
       to: q.to,
+      fromPlaceId: q.from_place_id,
+      fromLat: q.from_lat,
+      fromLng: q.from_lng,
+      toPlaceId: q.to_place_id,
+      toLat: q.to_lat,
+      toLng: q.to_lng,
+      radiusKm: q.radius_km,
       date: q.date,
       seats: q.seats,
       vehicleType: q.vehicle_type,

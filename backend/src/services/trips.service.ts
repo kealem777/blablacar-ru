@@ -12,9 +12,14 @@ function serializeTrip(row: TripWithDriverRow) {
     id: row.id,
     driver_id: row.driver_id,
     vehicle_type: row.vehicle_type,
+    vehicle_id: row.vehicle_id ?? null,
     from_settlement: row.from_settlement,
     to_settlement: row.to_settlement,
+    from_place_id: row.from_place_id ?? null,
+    to_place_id: row.to_place_id ?? null,
     intermediate_stops: row.intermediate_stops ?? [],
+    stops_geo: row.stops_geo ?? [],
+    segment_prices: row.segment_prices ?? {},
     from_coords: row.from_coords,
     to_coords: row.to_coords,
     departure_at: row.departure_at,
@@ -47,11 +52,16 @@ export const tripsService = {
     driverId: string,
     payload: {
       vehicle_type?: 'car' | 'bus';
+      vehicle_id?: string | null;
       from_settlement: string;
       to_settlement: string;
+      from_place_id?: string | null;
+      to_place_id?: string | null;
       intermediate_stops?: string[];
-      from_coords?: { lat: number; lng: number } | null;
-      to_coords?: { lat: number; lng: number } | null;
+      stops_geo?: Array<{ name: string; place_id?: string; lat: number; lng: number }>;
+      segment_prices?: Record<string, number>;
+      from_coords: { lat: number; lng: number };
+      to_coords: { lat: number; lng: number };
       departure_at: string;
       arrival_at?: string | null;
       price_rub: number;
@@ -71,16 +81,53 @@ export const tripsService = {
       throw new AppError(400, 'INVALID_ROUTE', 'Укажите пункты отправления и прибытия');
     }
 
+    const depMs = new Date(payload.departure_at).getTime();
+    if (!Number.isFinite(depMs) || depMs < Date.now() - 5 * 60 * 1000) {
+      throw new AppError(
+        400,
+        'PAST_DEPARTURE',
+        'Нельзя создать поездку на прошедшую дату или время'
+      );
+    }
+
+    if (payload.arrival_at) {
+      const arrMs = new Date(payload.arrival_at).getTime();
+      if (!Number.isFinite(arrMs) || arrMs <= depMs) {
+        throw new AppError(
+          400,
+          'INVALID_ARRIVAL_TIME',
+          'Время прибытия должно быть позже времени отправления'
+        );
+      }
+    }
+
+    const cleanStopsGeo = (payload.stops_geo ?? []).map((s) => ({
+      name: sanitizeText(s.name, 150) ?? s.name,
+      place_id: s.place_id ? sanitizeText(s.place_id, 200) ?? undefined : undefined,
+      lat: s.lat,
+      lng: s.lng,
+    }));
+
+    const cleanStops =
+      cleanStopsGeo.length > 0
+        ? cleanStopsGeo.map((s) => s.name)
+        : (payload.intermediate_stops ?? [])
+            .map((s) => sanitizeText(s, 150))
+            .filter((s): s is string => Boolean(s));
+
     const created = await tripsRepository.create({
       driverId,
       vehicleType: payload.vehicle_type ?? 'car',
+      vehicleId: payload.vehicle_id ?? null,
       fromSettlement,
       toSettlement,
-      intermediateStops: (payload.intermediate_stops ?? [])
-        .map((s) => sanitizeText(s, 150))
-        .filter((s): s is string => Boolean(s)),
-      fromCoords: payload.from_coords ?? null,
-      toCoords: payload.to_coords ?? null,
+      fromPlaceId: payload.from_place_id ?? null,
+      toPlaceId: payload.to_place_id ?? null,
+      intermediateStops: cleanStops,
+      stopsGeo: cleanStopsGeo,
+      segmentPrices: payload.segment_prices ?? {},
+      fromCoords: payload.from_coords,
+      toCoords: payload.to_coords,
       departureAt: payload.departure_at,
       arrivalAt: payload.arrival_at ?? null,
       priceRub: payload.price_rub,
@@ -126,6 +173,13 @@ export const tripsService = {
   async searchTrips(params: {
     from?: string;
     to?: string;
+    fromPlaceId?: string;
+    fromLat?: number;
+    fromLng?: number;
+    toPlaceId?: string;
+    toLat?: number;
+    toLng?: number;
+    radiusKm?: number;
     date?: string;
     seats?: number;
     vehicleType?: 'car' | 'bus';

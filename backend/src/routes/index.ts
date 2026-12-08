@@ -3,6 +3,7 @@ import { query } from '../db/pool';
 import authRoutes from './auth.routes';
 import usersRoutes from './users.routes';
 import tripsRoutes from './trips.routes';
+import geoRoutes from './geo.routes';
 import bookingsRoutes from './bookings.routes';
 import reviewsRoutes from './reviews.routes';
 import {
@@ -47,6 +48,7 @@ router.get('/config', (_req, res) => {
 router.use('/auth', authRoutes);
 router.use('/users', usersRoutes);
 router.use('/trips', tripsRoutes);
+router.use('/geo', geoRoutes);
 router.use('/bookings', bookingsRoutes);
 router.use('/reviews', reviewsRoutes);
 router.use('/vehicles', vehiclesRouter);

@@ -1,4 +1,5 @@
 import '../../../core/models/booking_model.dart';
+import '../../../core/models/geo_place.dart';
 import '../../../core/models/trip_model.dart';
 import '../../../core/network/api_client.dart';
 
@@ -10,6 +11,13 @@ class TripsRepository {
   Future<List<TripItem>> searchTrips({
     String? from,
     String? to,
+    String? fromPlaceId,
+    double? fromLat,
+    double? fromLng,
+    String? toPlaceId,
+    double? toLat,
+    double? toLng,
+    double radiusKm = 25,
     String? date, // YYYY-MM-DD
     int? seats,
     String? vehicleType, // 'car' | 'bus'
@@ -23,6 +31,13 @@ class TripsRepository {
       query: {
         'from': from,
         'to': to,
+        'from_place_id': fromPlaceId,
+        'from_lat': fromLat,
+        'from_lng': fromLng,
+        'to_place_id': toPlaceId,
+        'to_lat': toLat,
+        'to_lng': toLng,
+        if (fromLat != null || toLat != null) 'radius_km': radiusKm,
         'date': date,
         'seats': seats,
         'vehicle_type': vehicleType,
@@ -53,9 +68,14 @@ class TripsRepository {
     int boardingMinPriceRub = 0,
     required int seatsTotal,
     String vehicleType = 'car',
+    String? vehicleId,
+    String? fromPlaceId,
+    String? toPlaceId,
     List<String> intermediateStops = const [],
-    GeoCoords? fromCoords,
-    GeoCoords? toCoords,
+    List<GeoPlace> stopsGeo = const [],
+    Map<String, double> segmentPrices = const {},
+    required GeoCoords fromCoords,
+    required GeoCoords toCoords,
     bool allowsLuggage = true,
     bool allowsPets = false,
     bool hasChildSeat = false,
@@ -67,11 +87,18 @@ class TripsRepository {
       '/trips',
       data: {
         'vehicle_type': vehicleType,
+        if (vehicleId != null && vehicleId.isNotEmpty) 'vehicle_id': vehicleId,
         'from_settlement': fromSettlement.trim(),
         'to_settlement': toSettlement.trim(),
+        if (fromPlaceId != null && fromPlaceId.isNotEmpty)
+          'from_place_id': fromPlaceId,
+        if (toPlaceId != null && toPlaceId.isNotEmpty) 'to_place_id': toPlaceId,
         'intermediate_stops': intermediateStops,
-        if (fromCoords != null) 'from_coords': fromCoords.toJson(),
-        if (toCoords != null) 'to_coords': toCoords.toJson(),
+        if (stopsGeo.isNotEmpty)
+          'stops_geo': stopsGeo.map((s) => s.toJson()).toList(),
+        if (segmentPrices.isNotEmpty) 'segment_prices': segmentPrices,
+        'from_coords': fromCoords.toJson(),
+        'to_coords': toCoords.toJson(),
         'departure_at': departureAt.toUtc().toIso8601String(),
         if (arrivalAt != null)
           'arrival_at': arrivalAt.toUtc().toIso8601String(),

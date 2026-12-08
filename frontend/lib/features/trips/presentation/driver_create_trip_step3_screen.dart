@@ -27,6 +27,8 @@ class _DriverCreateTripStep3ScreenState
   final Map<String, TextEditingController> _segmentControllers = {};
   final Map<String, FocusNode> _segmentFocusNodes = {};
 
+  late final List<MapEntry<String, String>> _segments;
+
   @override
   void initState() {
     super.initState();
@@ -39,24 +41,16 @@ class _DriverCreateTripStep3ScreenState
       text: d.boardingMinPrice > 0 ? d.boardingMinPrice.toStringAsFixed(0) : '',
     );
 
-    // Build segments list: consecutive points or all pairs
-    // From Figma screenshot:
-    // Segment 1: Победителей 1, Минск → Комсомонавтов 13, Минск
-    // Segment 2: Комсомонавтов 13, Минск → Рынок местный, Могилев
-    final points = d.allRoutePoints;
-    if (points.length >= 2) {
-      for (int i = 0; i < points.length - 1; i++) {
-        final from = points[i];
-        final to = points[i + 1];
-        final key = '$from -> $to';
-        final existingPrice = d.stopPrices[key];
-        _segmentControllers[key] = TextEditingController(
-          text: existingPrice != null && existingPrice > 0
-              ? existingPrice.toStringAsFixed(0)
-              : '',
-        );
-        _segmentFocusNodes[key] = FocusNode();
-      }
+    _segments = d.generateRouteSegments();
+    for (final seg in _segments) {
+      final key = '${seg.key} -> ${seg.value}';
+      final existingPrice = d.stopPrices[key];
+      _segmentControllers[key] = TextEditingController(
+        text: existingPrice != null && existingPrice > 0
+            ? existingPrice.toStringAsFixed(0)
+            : '',
+      );
+      _segmentFocusNodes[key] = FocusNode();
     }
 
     _basePriceController.addListener(_onFieldChanged);
@@ -124,12 +118,10 @@ class _DriverCreateTripStep3ScreenState
 
   @override
   Widget build(BuildContext context) {
-    final points = widget.draft.allRoutePoints;
-    final hasStops = points.length > 2;
+    final hasStops = _segments.isNotEmpty;
 
-    // Pricing calculation for +10% service commission: 1000 + 100 = 1100 per spec
     final baseVal = double.tryParse(_basePriceController.text.trim()) ?? 0.0;
-    final comm = (baseVal * 0.10).roundToDouble();
+    final comm = widget.draft.isMonetizationEnabled ? 50.0 : 0.0;
     final passengerTotal = baseVal + comm;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -267,7 +259,7 @@ class _DriverCreateTripStep3ScreenState
                                               ),
                                               const SizedBox(height: 4),
                                               Text(
-                                                '${(baseVal == 1200 ? 1250 : passengerTotal).toStringAsFixed(0)} ₽',
+                                                '${passengerTotal.toStringAsFixed(0)} ₽',
                                                 style: const TextStyle(
                                                   color: Color(0xFF0C0C0C),
                                                   fontSize: 15,
@@ -311,7 +303,7 @@ class _DriverCreateTripStep3ScreenState
                                               ),
                                               const SizedBox(height: 4),
                                               Text(
-                                                '${(baseVal == 1200 ? 50 : comm).toStringAsFixed(0)} ₽',
+                                                '${comm.toStringAsFixed(0)} ₽',
                                                 style: const TextStyle(
                                                   color: Color(0xFF0C0C0C),
                                                   fontSize: 15,
@@ -506,48 +498,6 @@ class _DriverCreateTripStep3ScreenState
                             controller: _basePriceController,
                             focusNode: _basePriceFocus,
                           ),
-
-                          // Calculation feedback matching spec: 1000 + 100 = 1100
-                          if (baseVal > 0) ...[
-                            const SizedBox(height: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF4FAF5),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: const Color(0xFFD4EEDB),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'Комиссия сервиса (+10%): +${comm.toStringAsFixed(0)} ₽',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontFamily: 'Gilroy',
-                                      color: Color(0xFF1EB74D),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Пассажир: ${passengerTotal.toStringAsFixed(0)} ₽',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontFamily: 'Gilroy',
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF1EB74D),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -581,13 +531,13 @@ class _DriverCreateTripStep3ScreenState
                             ),
                             const SizedBox(height: 12),
 
-                            // List of intermediate segments
-                            for (int i = 0; i < points.length - 1; i++) ...[
+                            // List of route segments (origin -> stops[i], stops[i] -> destination)
+                            for (int i = 0; i < _segments.length; i++) ...[
                               _buildSegmentItem(
-                                from: points[i],
-                                to: points[i + 1],
+                                from: _segments[i].key,
+                                to: _segments[i].value,
                               ),
-                              if (i < points.length - 2)
+                              if (i < _segments.length - 1)
                                 const SizedBox(height: 12),
                             ],
                           ],

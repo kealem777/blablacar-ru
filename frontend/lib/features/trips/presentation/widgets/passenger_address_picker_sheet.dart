@@ -1,111 +1,186 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
-class AddressSuggestion {
-  final String title;
-  final String subtitle;
+import '../../../../core/models/geo_place.dart';
+import '../../../../core/providers/app_providers.dart';
 
-  const AddressSuggestion({
-    required this.title,
-    required this.subtitle,
-  });
-}
-
-/// Reusable Address Picker BottomSheet ("Введите адрес" + "Моё местоположение" + suggestions).
-Future<String?> showPassengerAddressPickerSheet(
+/// Открывает шторку выбора реального адреса/города через геокодер (Mapbox / OSM).
+/// Пользователь может выбрать только подтверждённый географический объект с `place_id` и координатами.
+Future<GeoPlace?> showPlacePickerSheet(
   BuildContext context, {
   String initialQuery = '',
-  List<AddressSuggestion> suggestions = _defaultSuggestions,
+  String hintText = 'Введите город или адрес',
 }) {
-  return showModalBottomSheet<String>(
+  return showModalBottomSheet<GeoPlace>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     barrierColor: const Color(0x660C0C0C),
-    builder: (_) => _PassengerAddressPickerSheet(
+    builder: (_) => _PlacePickerSheet(
       initialQuery: initialQuery,
-      suggestions: suggestions,
+      hintText: hintText,
     ),
   );
 }
 
-const List<AddressSuggestion> _defaultSuggestions = [
-  AddressSuggestion(
-    title: 'Московский, 56',
-    subtitle: 'Москва',
-  ),
-  AddressSuggestion(
-    title: 'Улица Солнечная, дом 1',
-    subtitle: 'Москва, Московская область',
-  ),
-  AddressSuggestion(
-    title: 'Улица Ленина, дом 5',
-    subtitle: 'Москва, Московская область',
-  ),
-  AddressSuggestion(
-    title: 'Улица Пушкина, дом 10',
-    subtitle: 'Москва, Московская область',
-  ),
-  AddressSuggestion(
-    title: 'Улица Лунная, дом 2',
-    subtitle: 'Москва, Московская область',
-  ),
-  AddressSuggestion(
-    title: 'Проспект Мечты, дом 12',
-    subtitle: 'Москва, Московская область',
-  ),
-];
+/// Обратная совместимость для строковых вызовов.
+Future<String?> showPassengerAddressPickerSheet(
+  BuildContext context, {
+  String initialQuery = '',
+}) async {
+  final place = await showPlacePickerSheet(
+    context,
+    initialQuery: initialQuery,
+  );
+  return place?.displayLabel;
+}
 
-class _PassengerAddressPickerSheet extends StatefulWidget {
+class _PlacePickerSheet extends ConsumerStatefulWidget {
   final String initialQuery;
-  final List<AddressSuggestion> suggestions;
+  final String hintText;
 
-  const _PassengerAddressPickerSheet({
+  const _PlacePickerSheet({
     required this.initialQuery,
-    required this.suggestions,
+    required this.hintText,
   });
 
   @override
-  State<_PassengerAddressPickerSheet> createState() =>
-      _PassengerAddressPickerSheetState();
+  ConsumerState<_PlacePickerSheet> createState() => _PlacePickerSheetState();
 }
 
-class _PassengerAddressPickerSheetState
-    extends State<_PassengerAddressPickerSheet> {
+class _PlacePickerSheetState extends ConsumerState<_PlacePickerSheet> {
   late final TextEditingController _controller;
+  Timer? _debounce;
+  List<GeoPlace> _results = const [];
+  bool _isLoading = false;
+  bool _isResolvingGps = false;
+  String? _errorText;
+  String _lastSearchedQuery = '';
 
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: widget.initialQuery)
-      ..addListener(() => setState(() {}));
+    _controller = TextEditingController(text: widget.initialQuery);
+    _controller.addListener(_onQueryChanged);
+    if (widget.initialQuery.trim().length >= 2) {
+      _search(widget.initialQuery.trim());
+    }
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
-  List<AddressSuggestion> get _filtered {
-    final q = _controller.text.trim().toLowerCase();
-    if (q.isEmpty) return widget.suggestions;
-    return widget.suggestions
-        .where(
-          (s) =>
-              s.title.toLowerCase().contains(q) ||
-              s.subtitle.toLowerCase().contains(q),
-        )
-        .toList();
+  void _onQueryChanged() {
+    setState(() {});
+    _debounce?.cancel();
+    final q = _controller.text.trim();
+    if (q.length < 2) {
+      setState(() {
+        _results = const [];
+        _isLoading = false;
+        _errorText = null;
+        _lastSearchedQuery = '';
+      });
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      _search(q);
+    });
+  }
+
+  Future<void> _search(String q) async {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = true;
+      _errorText = null;
+      _lastSearchedQuery = q;
+    });
+    try {
+      final items = await ref.read(geoRepositoryProvider).suggest(q);
+      if (!mounted || _controller.text.trim() != q) return;
+      setState(() {
+        _results = items;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted || _controller.text.trim() != q) return;
+      setState(() {
+        _results = const [];
+        _isLoading = false;
+        _errorText = 'Не удалось загрузить подсказки адресов. Проверьте сеть.';
+      });
+    }
+  }
+
+  Future<void> _pickCurrentLocation() async {
+    if (_isResolvingGps) return;
+    setState(() => _isResolvingGps = true);
+    try {
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+      if (perm != LocationPermission.whileInUse &&
+          perm != LocationPermission.always) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Нет доступа к геолокации. Выберите адрес из поиска.'),
+              backgroundColor: Color(0xFFEB4244),
+            ),
+          );
+        }
+        return;
+      }
+
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 7),
+        ),
+      );
+      final place = await ref
+          .read(geoRepositoryProvider)
+          .reverse(pos.latitude, pos.longitude);
+      if (!mounted) return;
+      if (place != null) {
+        Navigator.of(context).pop(place);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Не удалось определить адрес по GPS. Введите вручную.'),
+            backgroundColor: Color(0xFFEB4244),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Геолокация недоступна. Выберите адрес из списка.'),
+            backgroundColor: Color(0xFFEB4244),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isResolvingGps = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final screenHeight = MediaQuery.of(context).size.height;
-    final items = _filtered;
+    final q = _controller.text.trim();
 
     return Container(
-      height: screenHeight * 0.92,
+      height: screenHeight * 0.90,
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.only(
@@ -133,7 +208,7 @@ class _PassengerAddressPickerSheetState
           ),
           const SizedBox(height: 10),
 
-          // Search Box with green border & green pin
+          // Поле поиска адреса
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Container(
@@ -160,11 +235,11 @@ class _PassengerAddressPickerSheetState
                       controller: _controller,
                       autofocus: true,
                       cursorColor: const Color(0xFF0C0C0C),
-                      textInputAction: TextInputAction.done,
+                      textInputAction: TextInputAction.search,
                       onSubmitted: (value) {
                         final trimmed = value.trim();
-                        if (trimmed.isNotEmpty) {
-                          Navigator.of(context).pop(trimmed);
+                        if (trimmed.length >= 2) {
+                          _search(trimmed);
                         }
                       },
                       style: const TextStyle(
@@ -173,9 +248,9 @@ class _PassengerAddressPickerSheetState
                         fontFamily: 'Gilroy',
                         fontWeight: FontWeight.w400,
                       ),
-                      decoration: const InputDecoration(
-                        hintText: 'Введите адрес',
-                        hintStyle: TextStyle(
+                      decoration: InputDecoration(
+                        hintText: widget.hintText,
+                        hintStyle: const TextStyle(
                           color: Color(0x7F0C0C0C),
                           fontSize: 16,
                           fontFamily: 'Gilroy',
@@ -186,7 +261,19 @@ class _PassengerAddressPickerSheetState
                       ),
                     ),
                   ),
-                  if (_controller.text.isNotEmpty)
+                  if (_isLoading)
+                    const Padding(
+                      padding: EdgeInsets.only(right: 12),
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF1EB74D),
+                        ),
+                      ),
+                    )
+                  else if (_controller.text.isNotEmpty)
                     IconButton(
                       icon: const Icon(
                         Icons.close_rounded,
@@ -201,46 +288,36 @@ class _PassengerAddressPickerSheetState
           ),
           const SizedBox(height: 8),
 
-          // Suggestions List
           Expanded(
             child: ListView(
               physics: const BouncingScrollPhysics(),
               children: [
-                // "Моё местоположение"
+                // "Моё местоположение" через реальный GPS + reverse geocoding
                 InkWell(
-                  onTap: () async {
-                    try {
-                      var perm = await Geolocator.checkPermission();
-                      if (perm == LocationPermission.denied) {
-                        perm = await Geolocator.requestPermission();
-                      }
-                      if (perm == LocationPermission.whileInUse ||
-                          perm == LocationPermission.always) {
-                        await Geolocator.getCurrentPosition(
-                          locationSettings: const LocationSettings(
-                            accuracy: LocationAccuracy.low,
-                            timeLimit: Duration(seconds: 5),
-                          ),
-                        );
-                      }
-                    } catch (_) {}
-                    if (context.mounted) {
-                      Navigator.of(context).pop('Моё местоположение');
-                    }
-                  },
-                  child: const SizedBox(
+                  onTap: _isResolvingGps ? null : _pickCurrentLocation,
+                  child: SizedBox(
                     height: 56,
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
                         children: [
-                          Icon(
-                            Icons.location_on_rounded,
-                            color: Color(0xFF83848A),
-                            size: 24,
-                          ),
-                          SizedBox(width: 16),
-                          Expanded(
+                          if (_isResolvingGps)
+                            const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFF1EB74D),
+                              ),
+                            )
+                          else
+                            const Icon(
+                              Icons.my_location_rounded,
+                              color: Color(0xFF1EB74D),
+                              size: 22,
+                            ),
+                          const SizedBox(width: 14),
+                          const Expanded(
                             child: Text(
                               'Моё местоположение',
                               style: TextStyle(
@@ -248,7 +325,6 @@ class _PassengerAddressPickerSheetState
                                 fontSize: 16,
                                 fontFamily: 'Gilroy',
                                 fontWeight: FontWeight.w600,
-                                height: 1.50,
                               ),
                             ),
                           ),
@@ -257,63 +333,114 @@ class _PassengerAddressPickerSheetState
                     ),
                   ),
                 ),
+                const Divider(height: 1, color: Color(0xFFE4E5E6)),
 
-                // Suggested addresses
-                ...items.map(
-                  (item) => InkWell(
-                    onTap: () => Navigator.of(context).pop(item.title),
-                    child: Container(
-                      height: 64,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.location_on_rounded,
-                            color: Color(0xFF83848A),
-                            size: 24,
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                if (q.length < 2)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 20, 16, 12),
+                    child: Text(
+                      'Начните вводить город, село или адрес (от 2 букв) и выберите вариант из списка.',
+                      style: TextStyle(
+                        color: Color(0x7F0C0C0C),
+                        fontSize: 14,
+                        fontFamily: 'Gilroy',
+                      ),
+                    ),
+                  )
+                else if (_errorText != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                    child: Text(
+                      _errorText!,
+                      style: const TextStyle(
+                        color: Color(0xFFEB4244),
+                        fontSize: 14,
+                        fontFamily: 'Gilroy',
+                      ),
+                    ),
+                  )
+                else if (!_isLoading &&
+                    _lastSearchedQuery.isNotEmpty &&
+                    _results.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 20, 16, 12),
+                    child: Text(
+                      'Адрес не найден. Проверьте написание или укажите ближайший город.',
+                      style: TextStyle(
+                        color: Color(0xFFEB4244),
+                        fontSize: 14,
+                        fontFamily: 'Gilroy',
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  )
+                else
+                  ..._results.map(
+                    (place) => Column(
+                      children: [
+                        InkWell(
+                          onTap: () => Navigator.of(context).pop(place),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            child: Row(
                               children: [
-                                Text(
-                                  item.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Color(0xFF0C0C0C),
-                                    fontSize: 16,
-                                    fontFamily: 'Gilroy',
-                                    fontWeight: FontWeight.w600,
-                                    height: 1.35,
-                                  ),
+                                const Icon(
+                                  Icons.location_on_outlined,
+                                  color: Color(0xFF83848A),
+                                  size: 22,
                                 ),
-                                Text(
-                                  item.subtitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Color(0xFF61636B),
-                                    fontSize: 14,
-                                    fontFamily: 'Gilroy',
-                                    fontWeight: FontWeight.w400,
-                                    height: 1.35,
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        place.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Color(0xFF0C0C0C),
+                                          fontSize: 15,
+                                          fontFamily: 'Gilroy',
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      if (place.subtitle.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          place.subtitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Color(0x7F0C0C0C),
+                                            fontSize: 13,
+                                            fontFamily: 'Gilroy',
+                                            fontWeight: FontWeight.w400,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                        const Divider(
+                          height: 1,
+                          indent: 52,
+                          color: Color(0xFFE4E5E6),
+                        ),
+                      ],
                     ),
                   ),
-                ),
               ],
             ),
           ),
-          SizedBox(height: MediaQuery.of(context).padding.bottom),
         ],
       ),
     );

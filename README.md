@@ -47,6 +47,7 @@ backend/
   db/003_scale_tables.sql            # таблицы vehicles, saved_routes, complaints, chats, notifications, payment_methods
   db/004_restore_seed_characters.sql # эталонные персонажи макета
   db/005_release_seed_refresh.sql    # актуальные российские рейсы для проверки
+  db/006_geo_places_and_segments.sql # координаты/place_id, сегменты маршрута и привязка авто
 frontend/
   lib/core                           # конфиг, API-клиент, модели, тема (Gilroy), медиа
   lib/features/*                     # auth, trips, orders, profile, chat, onboarding
@@ -70,6 +71,7 @@ npm run dev               # http://localhost:3000/api/v1/health
    - `backend/db/003_scale_tables.sql`
    - `backend/db/004_restore_seed_characters.sql`
    - `backend/db/005_release_seed_refresh.sql`
+   - `backend/db/006_geo_places_and_segments.sql`
 3. Строку подключения взять в **Connect → Transaction pooler** (порт `6543`).
 
 ## Деплой на Vercel
@@ -86,6 +88,7 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api/v1 --dart-define
 |---|---|---|
 | GET | `/health` | статус сервера и БД |
 | GET | `/config` | публичная конфигурация (Mapbox token) |
+| GET | `/geo/suggest`, `/geo/reverse` | подсказки адресов и обратный геокодер (Mapbox + OSM) |
 | POST | `/auth/send-code` | запрос кода (rate limit, honeypot, CAPTCHA-хук) |
 | POST | `/auth/verify-code` | код `111111` → Access + Refresh JWT |
 | POST | `/auth/refresh` | обновление токенов |

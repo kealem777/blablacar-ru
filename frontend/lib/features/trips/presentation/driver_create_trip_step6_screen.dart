@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:blablacar_ru/core/models/geo_place.dart';
 import 'package:blablacar_ru/core/providers/app_providers.dart';
 import 'package:blablacar_ru/features/trips/domain/trip_creation_draft.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_trip_published_screen.dart';
@@ -31,6 +32,18 @@ class _DriverCreateTripStep6ScreenState
 
   Future<void> _publishTripToServer() async {
     if (_isPublishing) return;
+    final depPlace = widget.draft.departurePlace;
+    final dstPlace = widget.draft.destinationPlace;
+    if (depPlace == null || dstPlace == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Выберите реальные адреса маршрута из списка на Шаге 2.'),
+          backgroundColor: Color(0xFFEB4244),
+        ),
+      );
+      return;
+    }
+
     setState(() => _isPublishing = true);
 
     try {
@@ -38,15 +51,23 @@ class _DriverCreateTripStep6ScreenState
           DateTime.now().add(const Duration(days: 1));
       final depTod = widget.draft.departureTime ??
           const TimeOfDay(hour: 9, minute: 0);
-      var depAt = DateTime(
+      final depAt = DateTime(
         baseDate.year,
         baseDate.month,
         baseDate.day,
         depTod.hour,
         depTod.minute,
       );
-      if (depAt.isBefore(DateTime.now().add(const Duration(minutes: 5)))) {
-        depAt = DateTime.now().add(const Duration(hours: 2));
+      if (depAt.isBefore(DateTime.now())) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Дата и время выезда уже прошли. Измените на Шаге 2.'),
+              backgroundColor: Color(0xFFEB4244),
+            ),
+          );
+        }
+        return;
       }
 
       DateTime arrAt;
@@ -66,19 +87,20 @@ class _DriverCreateTripStep6ScreenState
         arrAt = depAt.add(const Duration(hours: 2));
       }
 
-      final from = widget.draft.departurePoint.trim().isNotEmpty
-          ? widget.draft.departurePoint.trim()
-          : 'с. Заречное';
-      final to = widget.draft.destinationPoint.trim().isNotEmpty
-          ? widget.draft.destinationPoint.trim()
-          : 'г. Павловск (Райцентр)';
+      final stopsGeo =
+          widget.draft.intermediateStopPlaces.whereType<GeoPlace>().toList();
 
       await ref.read(tripsRepositoryProvider).createTrip(
-            fromSettlement: from,
-            toSettlement: to,
-            intermediateStops: widget.draft.intermediateStops
-                .where((s) => s.trim().isNotEmpty)
-                .toList(),
+            fromSettlement: depPlace.displayLabel,
+            toSettlement: dstPlace.displayLabel,
+            fromPlaceId: depPlace.placeId,
+            toPlaceId: dstPlace.placeId,
+            fromCoords: depPlace.coords,
+            toCoords: dstPlace.coords,
+            stopsGeo: stopsGeo,
+            segmentPrices: widget.draft.stopPrices,
+            vehicleId: widget.draft.selectedVehicle?.id,
+            intermediateStops: stopsGeo.map((s) => s.displayLabel).toList(),
             departureAt: depAt,
             arrivalAt: arrAt,
             priceRub: widget.draft.basePrice.round().clamp(0, 100000),

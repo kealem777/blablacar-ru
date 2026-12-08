@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:blablacar_ru/core/providers/app_providers.dart';
+import 'package:blablacar_ru/features/profile/presentation/driver_add_vehicle_screen.dart';
+import 'package:blablacar_ru/features/profile/presentation/driver_vehicles_screen.dart'
+    as profile_vehicles;
 import 'package:blablacar_ru/features/trips/domain/trip_creation_draft.dart';
 import 'package:blablacar_ru/features/trips/presentation/driver_create_trip_step5_screen.dart';
 
-class DriverCreateTripStep4Screen extends StatefulWidget {
+class DriverCreateTripStep4Screen extends ConsumerStatefulWidget {
   final TripCreationDraft draft;
 
   const DriverCreateTripStep4Screen({
@@ -12,217 +17,122 @@ class DriverCreateTripStep4Screen extends StatefulWidget {
   });
 
   @override
-  State<DriverCreateTripStep4Screen> createState() =>
+  ConsumerState<DriverCreateTripStep4Screen> createState() =>
       _DriverCreateTripStep4ScreenState();
 }
 
 class _DriverCreateTripStep4ScreenState
-    extends State<DriverCreateTripStep4Screen> {
-  // Cars list attached to driver profile matching Figma
-  final List<DriverVehicleItem> _cars = [
-    const DriverVehicleItem(
-      id: 'car_1',
-      makeAndModel: 'Toyota Camry',
-      licensePlate: '7841HX-7',
-      color: 'Белый',
-      seatsCount: 4,
-      isDefault: false,
-    ),
-    const DriverVehicleItem(
-      id: 'car_2',
-      makeAndModel: 'Toyota Camry',
-      licensePlate: '7841HX-7',
-      color: 'Белый',
-      seatsCount: 4,
-      isDefault: false,
-    ),
-  ];
-
+    extends ConsumerState<DriverCreateTripStep4Screen> {
+  List<DriverVehicleItem> _cars = [];
   DriverVehicleItem? _selectedCar;
+  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    if (widget.draft.selectedVehicle != null) {
-      _selectedCar = widget.draft.selectedVehicle;
+    _selectedCar = widget.draft.selectedVehicle;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadVehicles();
+    });
+  }
+
+  Future<void> _loadVehicles() async {
+    final user = ref.read(authControllerProvider).user;
+    if (user == null) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      final records =
+          await ref.read(profileExtrasRepositoryProvider).listVehicles();
+      if (!mounted) return;
+      final loaded = records
+          .map(
+            (v) => DriverVehicleItem(
+              id: v.id,
+              makeAndModel: v.fullName,
+              licensePlate: v.plateNumber,
+              color: '',
+              seatsCount: v.seatsCount,
+              vehicleType: v.vehicleType,
+              isDefault: false,
+            ),
+          )
+          .toList();
+      setState(() {
+        _cars = loaded;
+        if (_selectedCar != null) {
+          final match = _cars.where((c) => c.id == _selectedCar!.id);
+          _selectedCar = match.isNotEmpty
+              ? match.first
+              : (_cars.isNotEmpty ? _cars.first : null);
+        } else if (_cars.isNotEmpty) {
+          _selectedCar = _cars.first;
+        }
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  void _onAddCar() {
-    // Quick modal/dialog to add car and STS verification matching spec
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final makeController =
-            TextEditingController(text: 'Toyota Camry');
-        final plateController =
-            TextEditingController(text: '7841HX-7');
-        final colorController = TextEditingController(text: 'Белый');
-        final seatsController = TextEditingController(text: '4');
-
-        return Container(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom +
-                MediaQuery.of(ctx).padding.bottom +
-                20,
-          ),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Добавить автомобиль',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: 'Gilroy',
-                      color: Color(0xFF0C0C0C),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: makeController,
-                decoration: InputDecoration(
-                  labelText: 'Марка и модель авто',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: plateController,
-                decoration: InputDecoration(
-                  labelText: 'Госномер (например, 7841HX-7)',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: colorController,
-                      decoration: InputDecoration(
-                        labelText: 'Цвет',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: seatsController,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: 'Мест',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // Upload STS simulation
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF4FAF5),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFD4EEDB)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.check_circle_rounded,
-                        color: Color(0xFF1EB74D), size: 20),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'СТС прикреплен и прошел проверку администратора',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF1EB74D),
-                          fontWeight: FontWeight.w500,
-                          fontFamily: 'Gilroy',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1EB74D),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: () {
-                    final newCar = DriverVehicleItem(
-                      id: 'car_${DateTime.now().millisecondsSinceEpoch}',
-                      makeAndModel: makeController.text.trim(),
-                      licensePlate: plateController.text.trim(),
-                      color: colorController.text.trim(),
-                      seatsCount:
-                          int.tryParse(seatsController.text.trim()) ?? 4,
-                      isDefault: true,
-                    );
-                    setState(() {
-                      _cars.add(newCar);
-                      _selectedCar = newCar;
-                      widget.draft.selectedVehicle = newCar;
-                      widget.draft.selectedCar =
-                          '${newCar.makeAndModel} (${newCar.licensePlate})';
-                    });
-                    Navigator.pop(ctx);
-                  },
-                  child: const Text(
-                    'Сохранить и выбрать',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                      fontFamily: 'Gilroy',
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+  Future<void> _onAddCar() async {
+    final added =
+        await Navigator.of(context).push<profile_vehicles.DriverVehicleItem>(
+      MaterialPageRoute(
+        builder: (_) => const DriverAddVehicleScreen(),
+      ),
     );
+    if (added == null || !mounted) return;
+
+    final parts = added.modelName.trim().split(RegExp(r'\s+'));
+    final brand =
+        parts.isNotEmpty && parts.first.isNotEmpty ? parts.first : 'Авто';
+    final model = parts.length > 1 ? parts.sublist(1).join(' ') : brand;
+    final isBus =
+        added.seatsCount > 8 ||
+        added.vehicleType.toLowerCase().contains('автобус');
+
+    try {
+      final created =
+          await ref.read(profileExtrasRepositoryProvider).createVehicle(
+                brand: brand,
+                model: model,
+                vehicleType: isBus ? 'bus' : 'car',
+                plateNumber: added.plateNumber,
+                seatsCount: added.seatsCount,
+                photoUrl:
+                    added.photoBytes != null ? 'local://vehicle_photo' : null,
+                stsDocumentUrl:
+                    added.stsBytes != null ? 'local://sts_document' : null,
+              );
+      if (!mounted) return;
+      final item = DriverVehicleItem(
+        id: created.id,
+        makeAndModel: created.fullName,
+        licensePlate: created.plateNumber,
+        color: '',
+        seatsCount: created.seatsCount,
+        vehicleType: created.vehicleType,
+        isDefault: true,
+      );
+      setState(() {
+        _cars.insert(0, item);
+        _selectedCar = item;
+        widget.draft.selectedVehicle = item;
+        widget.draft.selectedCar =
+            '${item.makeAndModel} (${item.licensePlate})';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось сохранить авто: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    }
   }
 
   void _onNext() {
@@ -589,8 +499,17 @@ class _DriverCreateTripStep4ScreenState
 
                     const SizedBox(height: 12),
 
-                    // Vehicle Card: Empty State vs Cars List matching Figma
-                    if (_cars.isEmpty) ...[
+                    // Vehicle Card: Loading / Empty State vs Cars List matching Figma
+                    if (_isLoading) ...[
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 48),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: Color(0xFF1EB74D),
+                          ),
+                        ),
+                      ),
+                    ] else if (_cars.isEmpty) ...[
                       // Empty State matching Figma screenshot pixel-perfect
                       Container(
                         width: double.infinity,

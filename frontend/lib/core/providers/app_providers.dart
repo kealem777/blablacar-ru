@@ -11,6 +11,7 @@ import '../../features/auth/data/auth_repository.dart';
 import '../../features/orders/data/bookings_repository.dart';
 import '../../features/profile/data/profile_extras_repository.dart';
 import '../../features/profile/data/users_repository.dart';
+import '../../features/trips/data/geo_repository.dart';
 import '../../features/trips/data/trips_repository.dart';
 
 // ---------------------------------------------------------------------------
@@ -39,6 +40,10 @@ final usersRepositoryProvider = Provider<UsersRepository>((ref) {
 
 final tripsRepositoryProvider = Provider<TripsRepository>((ref) {
   return TripsRepository(ref.watch(apiClientProvider));
+});
+
+final geoRepositoryProvider = Provider<GeoRepository>((ref) {
+  return GeoRepository(ref.watch(apiClientProvider));
 });
 
 final bookingsRepositoryProvider = Provider<BookingsRepository>((ref) {
@@ -197,6 +202,12 @@ final authControllerProvider =
 class TripsFilter {
   final String? from;
   final String? to;
+  final String? fromPlaceId;
+  final double? fromLat;
+  final double? fromLng;
+  final String? toPlaceId;
+  final double? toLat;
+  final double? toLng;
   final String? date;
   final int? seats;
   final String? vehicleType;
@@ -204,6 +215,12 @@ class TripsFilter {
   const TripsFilter({
     this.from,
     this.to,
+    this.fromPlaceId,
+    this.fromLat,
+    this.fromLng,
+    this.toPlaceId,
+    this.toLat,
+    this.toLng,
     this.date,
     this.seats,
     this.vehicleType,
@@ -215,12 +232,30 @@ class TripsFilter {
       other is TripsFilter &&
           from == other.from &&
           to == other.to &&
+          fromPlaceId == other.fromPlaceId &&
+          fromLat == other.fromLat &&
+          fromLng == other.fromLng &&
+          toPlaceId == other.toPlaceId &&
+          toLat == other.toLat &&
+          toLng == other.toLng &&
           date == other.date &&
           seats == other.seats &&
           vehicleType == other.vehicleType;
 
   @override
-  int get hashCode => Object.hash(from, to, date, seats, vehicleType);
+  int get hashCode => Object.hash(
+        from,
+        to,
+        fromPlaceId,
+        fromLat,
+        fromLng,
+        toPlaceId,
+        toLat,
+        toLng,
+        date,
+        seats,
+        vehicleType,
+      );
 }
 
 final tripsSearchProvider =
@@ -228,6 +263,12 @@ final tripsSearchProvider =
   return ref.watch(tripsRepositoryProvider).searchTrips(
         from: filter.from,
         to: filter.to,
+        fromPlaceId: filter.fromPlaceId,
+        fromLat: filter.fromLat,
+        fromLng: filter.fromLng,
+        toPlaceId: filter.toPlaceId,
+        toLat: filter.toLat,
+        toLng: filter.toLng,
         date: filter.date,
         seats: filter.seats,
         vehicleType: filter.vehicleType,
