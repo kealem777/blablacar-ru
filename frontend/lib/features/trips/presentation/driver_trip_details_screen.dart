@@ -2095,10 +2095,11 @@ class _DriverTripDetailsScreenState
   // MARK: - Card 3: Driver & Vehicle Card
   Widget _buildDriverCard() {
     final driver = widget.tripItem?.driver;
-    final driverName = driver?.fullName ?? 'Виктор Орлов';
+    final selectedVehicle = widget.draft.selectedVehicle;
+    final driverName = driver?.fullName ?? 'Водитель';
     final isBus = (widget.tripItem?.isBus ?? false) ||
         widget.draft.vehicleType == TripVehicleType.bus;
-    final rawCar = driver?.carModel;
+    final rawCar = driver?.carModel ?? selectedVehicle?.makeAndModel;
     final rawCarLower = (rawCar ?? '').toLowerCase();
     final isBusName = rawCarLower.contains('solaris') ||
         rawCarLower.contains('gazelle') ||
@@ -2106,18 +2107,16 @@ class _DriverTripDetailsScreenState
         rawCarLower.contains('автобус') ||
         rawCarLower.contains('паз');
     final displayModel = isBus
-        ? (isBusName ? rawCar! : 'Solaris StarLiner')
+        ? (isBusName ? rawCar! : 'Автобус')
         : (rawCar != null && rawCar.trim().isNotEmpty
             ? rawCar
-            : 'Toyota Camry');
-    final rawPlate = driver?.carPlate;
-    final displayPlate = isBus
-        ? (isBusName && rawPlate != null && rawPlate.trim().isNotEmpty
-            ? rawPlate
-            : '7841HX-7')
-        : (rawPlate != null && rawPlate.trim().isNotEmpty
-            ? rawPlate
-            : '7777 AA-7');
+            : 'Автомобиль');
+    final rawPlate = driver?.carPlate ?? selectedVehicle?.licensePlate;
+    final displayPlate = (rawPlate != null && rawPlate.trim().isNotEmpty)
+        ? rawPlate
+        : '—';
+    final displayColor = (driver?.carColor ?? selectedVehicle?.color ?? '').trim();
+    final vehiclePhotoUrl = driver?.carPhotoUrl ?? selectedVehicle?.photoUrl;
 
     return Container(
       width: double.infinity,
@@ -2142,6 +2141,8 @@ class _DriverTripDetailsScreenState
                     fallbackAvatarUrl: driver?.avatarUrl,
                     fallbackCarModel: displayModel,
                     fallbackCarPlate: displayPlate,
+                    fallbackCarColor: displayColor,
+                    fallbackCarPhotoUrl: vehiclePhotoUrl,
                     isDriver: true,
                     isBus: isBus,
                   ),
@@ -2225,7 +2226,10 @@ class _DriverTripDetailsScreenState
           AppVehiclePhoto(
             height: 165,
             borderRadius: const BorderRadius.all(Radius.circular(10)),
+            memoryBytes: selectedVehicle?.photoBytes,
+            photoUrl: vehiclePhotoUrl,
             modelName: displayModel,
+            colorLabel: displayColor,
             isBus: isBus,
           ),
           const SizedBox(height: 12),
@@ -2243,7 +2247,9 @@ class _DriverTripDetailsScreenState
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
-                  displayModel,
+                  displayColor.isNotEmpty
+                      ? '$displayModel · $displayColor'
+                      : displayModel,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Color(0xFF0C0C0C),

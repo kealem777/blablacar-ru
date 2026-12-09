@@ -42,6 +42,8 @@ function serializeTrip(row: TripWithDriverRow) {
       avatar_url: row.driver_avatar_url,
       car_model: row.driver_car_model,
       car_plate: row.driver_car_plate,
+      car_color: row.driver_car_color ?? null,
+      car_photo_url: row.driver_car_photo_url ?? null,
       ...driverRating,
     },
   };

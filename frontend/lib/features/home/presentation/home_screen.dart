@@ -78,30 +78,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ),
     );
-    if (result != null && result['name'] != null && mounted) {
-      try {
-        await ref.read(authControllerProvider.notifier).updateProfile(
-              fullName: result['name'],
-            );
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Профиль обновлён'),
-              backgroundColor: Color(0xFF1EB74D),
-              duration: Duration(seconds: 2),
-            ),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(e.toString()),
-              backgroundColor: const Color(0xFFEB4244),
-            ),
-          );
-        }
-      }
+    if (result != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Профиль обновлён'),
+          backgroundColor: Color(0xFF1EB74D),
+          duration: Duration(seconds: 2),
+        ),
+      );
     }
   }
 

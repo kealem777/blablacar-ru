@@ -1,14 +1,18 @@
-import 'package:flutter/material.dart';
+import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/providers/app_providers.dart';
 import '../../../core/widgets/app_media.dart';
 import 'driver_add_vehicle_screen.dart';
 import 'driver_vehicles_screen.dart';
 
-/// Screen: Vehicle Details (e.g. "Toyota Camry")
-/// Shows photo, model, license plate, verification badge, СТС document with
+/// Screen: Vehicle Details (e.g. "Chevrolet Camaro")
+/// Shows photo, model, color, license plate, verification badge, СТС document with
 /// "Заменить >" action, and bottom "Редактировать" / "Удалить ТС" buttons.
-/// Returns `true` if the vehicle was deleted.
-class DriverVehicleDetailsScreen extends StatelessWidget {
+/// Returns `true` if the vehicle was deleted, or an updated [DriverVehicleItem].
+class DriverVehicleDetailsScreen extends ConsumerStatefulWidget {
   final DriverVehicleItem vehicle;
 
   const DriverVehicleDetailsScreen({
@@ -17,7 +21,23 @@ class DriverVehicleDetailsScreen extends StatelessWidget {
   });
 
   @override
+  ConsumerState<DriverVehicleDetailsScreen> createState() =>
+      _DriverVehicleDetailsScreenState();
+}
+
+class _DriverVehicleDetailsScreenState
+    extends ConsumerState<DriverVehicleDetailsScreen> {
+  late DriverVehicleItem _vehicle;
+
+  @override
+  void initState() {
+    super.initState();
+    _vehicle = widget.vehicle;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final vehicle = _vehicle;
     return Scaffold(
       backgroundColor: const Color(0xFFF1F2F3),
       body: SafeArea(
@@ -100,7 +120,9 @@ class DriverVehicleDetailsScreen extends StatelessWidget {
                             height: 150,
                             borderRadius: BorderRadius.circular(8),
                             memoryBytes: vehicle.photoBytes,
+                            photoUrl: vehicle.photoUrl,
                             modelName: vehicle.modelName,
+                            colorLabel: vehicle.color,
                             isBus: vehicle.seatsCount > 8,
                           ),
                           const SizedBox(height: 12),
@@ -184,9 +206,11 @@ class DriverVehicleDetailsScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 8),
 
-                          // Type · Seats
+                          // Type · Color · Seats
                           Text(
-                            '${vehicle.vehicleType} · ${vehicle.seatsCount} ${_pluralSeats(vehicle.seatsCount)}',
+                            vehicle.color.trim().isNotEmpty
+                                ? '${vehicle.vehicleType} · ${vehicle.color.trim()} · ${vehicle.seatsCount} ${_pluralSeats(vehicle.seatsCount)}'
+                                : '${vehicle.vehicleType} · ${vehicle.seatsCount} ${_pluralSeats(vehicle.seatsCount)}',
                             style: const TextStyle(
                               color: Color(0xFF0C0C0C),
                               fontSize: 15,
@@ -245,19 +269,58 @@ class DriverVehicleDetailsScreen extends StatelessWidget {
                           const SizedBox(width: 12),
                           InkWell(
                             onTap: () async {
-                              final updated =
-                                  await Navigator.of(context).push<bool>(
+                              final newStsBytes =
+                                  await Navigator.of(context).push<Uint8List?>(
                                 MaterialPageRoute(
                                   builder: (_) =>
                                       const DriverVehicleStsScreen(),
                                 ),
                               );
-                              if (updated == true && context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
+                              if (newStsBytes == null || !mounted) return;
+                              try {
+                                String? uploadedStsUrl;
+                                if (vehicle.id != null) {
+                                  uploadedStsUrl = await ref
+                                      .read(mediaRepositoryProvider)
+                                      .uploadImageBytes(newStsBytes,
+                                          kind: 'sts_document');
+                                  await ref
+                                      .read(profileExtrasRepositoryProvider)
+                                      .updateVehicle(
+                                        id: vehicle.id!,
+                                        stsDocumentUrl: uploadedStsUrl,
+                                      );
+                                }
+                                if (!mounted) return;
+                                setState(() {
+                                  _vehicle = DriverVehicleItem(
+                                    id: vehicle.id,
+                                    modelName: vehicle.modelName,
+                                    plateNumber: vehicle.plateNumber,
+                                    color: vehicle.color,
+                                    seatsCount: vehicle.seatsCount,
+                                    vehicleType: vehicle.vehicleType,
+                                    isVerified: vehicle.isVerified,
+                                    photoBytes: vehicle.photoBytes,
+                                    photoUrl: vehicle.photoUrl,
+                                    stsBytes: newStsBytes,
+                                    stsDocumentUrl:
+                                        uploadedStsUrl ?? vehicle.stsDocumentUrl,
+                                  );
+                                });
+                                ScaffoldMessenger.of(this.context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('СТС обновлён'),
+                                    content: Text('СТС обновлён и сохранён'),
                                     backgroundColor: Color(0xFF1EB74D),
                                     duration: Duration(seconds: 2),
+                                  ),
+                                );
+                              } catch (e) {
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Не удалось обновить СТС: $e'),
+                                    backgroundColor: const Color(0xFFEB4244),
                                   ),
                                 );
                               }

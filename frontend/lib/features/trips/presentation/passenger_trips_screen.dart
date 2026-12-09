@@ -974,6 +974,8 @@ class PassengerTripOffer {
   final List<String> parcelSizes;
   final String vehicleName;
   final String vehiclePlate;
+  final String? vehicleColor;
+  final String? vehiclePhotoUrl;
   final GeoCoords? fromCoords;
   final GeoCoords? toCoords;
 
@@ -1010,8 +1012,10 @@ class PassengerTripOffer {
     this.childSeatPrice,
     this.showSeatsOption = false,
     this.parcelSizes = const ['S', 'M'],
-    this.vehicleName = 'Toyota Camry',
-    this.vehiclePlate = '7777 АА-7',
+    this.vehicleName = 'Автомобиль',
+    this.vehiclePlate = '—',
+    this.vehicleColor,
+    this.vehiclePhotoUrl,
     this.fromCoords,
     this.toCoords,
   });
@@ -1062,6 +1066,8 @@ class PassengerTripOffer {
       parcelSizes: item.allowsParcel ? item.parcelSizes : const [],
       vehicleName: resolvedVehicle,
       vehiclePlate: resolvedPlate,
+      vehicleColor: driver?.carColor,
+      vehiclePhotoUrl: driver?.carPhotoUrl,
       fromCoords: item.fromCoords,
       toCoords: item.toCoords,
     );
@@ -1103,6 +1109,8 @@ class PassengerTripOffer {
       parcelSizes: parcelSizes,
       vehicleName: vehicleName,
       vehiclePlate: vehiclePlate,
+      vehicleColor: vehicleColor,
+      vehiclePhotoUrl: vehiclePhotoUrl,
       fromCoords: fromCoords,
       toCoords: toCoords,
     );

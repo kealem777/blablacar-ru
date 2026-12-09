@@ -37,7 +37,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         source: source,
         maxWidth: 800,
         maxHeight: 800,
-        imageQuality: 85,
+        imageQuality: 80,
       );
       if (file == null || !mounted) return;
       final bytes = await file.readAsBytes();
@@ -247,7 +247,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           phoneNumber: widget.phoneNumber,
           selectedCity: widget.selectedCity,
           role: widget.role,
-          avatarUrl: null,
+          avatarBytes: _selectedPhotoBytes,
         ),
       ),
     );

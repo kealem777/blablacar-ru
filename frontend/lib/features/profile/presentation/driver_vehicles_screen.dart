@@ -41,42 +41,37 @@ class _DriverVehiclesScreenState extends ConsumerState<DriverVehiclesScreen> {
 
     setState(() => _isLoading = true);
     try {
-      final records = await ref.read(profileExtrasRepositoryProvider).listVehicles();
+      final records =
+          await ref.read(profileExtrasRepositoryProvider).listVehicles();
       if (!mounted) return;
-      if (records.isNotEmpty) {
-        setState(() {
-          _vehicles = records
-              .map(
-                (v) => DriverVehicleItem(
-                  id: v.id,
-                  modelName: v.fullName,
-                  plateNumber: v.plateNumber,
-                  seatsCount: v.seatsCount,
-                  vehicleType: v.vehicleType == 'bus' ? 'Автобус' : 'Легковой',
-                  isVerified: v.isVerified,
-                ),
-              )
-              .toList();
-          _isLoading = false;
-        });
-        return;
-      }
-    } catch (_) {
-      // Fallback to profile vehicle below if network unavailable.
+      setState(() {
+        _vehicles = records
+            .map(
+              (v) => DriverVehicleItem(
+                id: v.id,
+                modelName: v.fullName,
+                plateNumber: v.plateNumber,
+                color: v.color ?? '',
+                seatsCount: v.seatsCount,
+                vehicleType: v.vehicleType == 'bus' ? 'Автобус' : 'Легковой',
+                isVerified: v.isVerified,
+                photoUrl: v.photoUrl,
+                stsDocumentUrl: v.stsDocumentUrl,
+              ),
+            )
+            .toList();
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось загрузить список ТС: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
     }
-
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-      if (_vehicles.isEmpty && user.hasVehicle) {
-        _vehicles.add(
-          DriverVehicleItem(
-            modelName: user.carModel!,
-            plateNumber: user.carPlate ?? '—',
-          ),
-        );
-      }
-    });
   }
 
   Future<void> _onAddVehicle() async {
@@ -88,54 +83,74 @@ class _DriverVehiclesScreenState extends ConsumerState<DriverVehiclesScreen> {
     if (added == null || !mounted) return;
 
     final user = ref.read(authControllerProvider).user;
-    DriverVehicleItem itemToAdd = added;
-
-    if (user != null) {
-      final parts = added.modelName.trim().split(RegExp(r'\s+'));
-      final brand = parts.isNotEmpty && parts.first.isNotEmpty ? parts.first : 'Авто';
-      final model = parts.length > 1 ? parts.sublist(1).join(' ') : brand;
-      final isBus =
-          added.seatsCount > 8 || added.vehicleType.toLowerCase().contains('автобус');
-      try {
-        final created = await ref.read(profileExtrasRepositoryProvider).createVehicle(
-              brand: brand,
-              model: model,
-              vehicleType: isBus ? 'bus' : 'car',
-              plateNumber: added.plateNumber,
-              seatsCount: added.seatsCount,
-              photoUrl: added.photoBytes != null ? 'local://vehicle_photo' : null,
-              stsDocumentUrl: added.stsBytes != null ? 'local://sts_document' : null,
-            );
-        itemToAdd = DriverVehicleItem(
-          id: created.id,
-          modelName: created.fullName,
-          plateNumber: created.plateNumber,
-          seatsCount: created.seatsCount,
-          vehicleType: created.vehicleType == 'bus' ? 'Автобус' : 'Легковой',
-          isVerified: created.isVerified,
-          photoBytes: added.photoBytes,
-          stsBytes: added.stsBytes,
-        );
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Не удалось сохранить ТС на сервере: $e'),
-              backgroundColor: const Color(0xFFEB4244),
-            ),
-          );
-        }
-      }
+    if (user == null) {
+      setState(() => _vehicles.insert(0, added));
+      return;
     }
 
-    if (!mounted) return;
-    setState(() => _vehicles.insert(0, itemToAdd));
+    final parts = added.modelName.trim().split(RegExp(r'\s+'));
+    final brand =
+        parts.isNotEmpty && parts.first.isNotEmpty ? parts.first : 'Авто';
+    final model = parts.length > 1 ? parts.sublist(1).join(' ') : brand;
+    final isBus =
+        added.seatsCount > 8 || added.vehicleType.toLowerCase().contains('автобус');
+
+    setState(() => _isLoading = true);
     try {
-      await ref.read(authControllerProvider.notifier).updateProfile(
-            carModel: itemToAdd.modelName,
-            carPlate: itemToAdd.plateNumber,
-          );
-    } catch (_) {}
+      String? uploadedPhotoUrl = added.photoUrl;
+      if (added.photoBytes != null) {
+        uploadedPhotoUrl = await ref
+            .read(mediaRepositoryProvider)
+            .uploadImageBytes(added.photoBytes!, kind: 'vehicle_photo');
+      }
+
+      String? uploadedStsUrl = added.stsDocumentUrl;
+      if (added.stsBytes != null) {
+        uploadedStsUrl = await ref
+            .read(mediaRepositoryProvider)
+            .uploadImageBytes(added.stsBytes!, kind: 'sts_document');
+      }
+
+      final created =
+          await ref.read(profileExtrasRepositoryProvider).createVehicle(
+                brand: brand,
+                model: model,
+                vehicleType: isBus ? 'bus' : 'car',
+                plateNumber: added.plateNumber,
+                color: added.color,
+                seatsCount: added.seatsCount,
+                photoUrl: uploadedPhotoUrl,
+                stsDocumentUrl: uploadedStsUrl,
+              );
+      await ref.read(authControllerProvider.notifier).refreshProfile();
+      if (!mounted) return;
+      final itemToAdd = DriverVehicleItem(
+        id: created.id,
+        modelName: created.fullName,
+        plateNumber: created.plateNumber,
+        color: created.color ?? added.color,
+        seatsCount: created.seatsCount,
+        vehicleType: created.vehicleType == 'bus' ? 'Автобус' : 'Легковой',
+        isVerified: created.isVerified,
+        photoBytes: added.photoBytes,
+        photoUrl: created.photoUrl ?? uploadedPhotoUrl,
+        stsBytes: added.stsBytes,
+        stsDocumentUrl: created.stsDocumentUrl ?? uploadedStsUrl,
+      );
+      setState(() {
+        _vehicles.insert(0, itemToAdd);
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось сохранить ТС в базе данных: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    }
   }
 
   @override
@@ -319,7 +334,7 @@ class _DriverVehiclesScreenState extends ConsumerState<DriverVehiclesScreen> {
       padding: const EdgeInsets.only(top: 12, bottom: 16),
       itemCount: _vehicles.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
+      itemBuilder: (_, index) {
         final v = _vehicles[index];
         return Material(
           color: Colors.white,
@@ -334,27 +349,91 @@ class _DriverVehiclesScreenState extends ConsumerState<DriverVehiclesScreen> {
               if (!mounted) return;
               if (result == true) {
                 final removed = _vehicles[index];
-                setState(() => _vehicles.removeAt(index));
                 if (removed.id != null) {
                   try {
                     await ref.read(profileExtrasRepositoryProvider).deleteVehicle(removed.id!);
-                  } catch (_) {}
+                    await ref.read(authControllerProvider.notifier).refreshProfile();
+                    if (mounted) setState(() => _vehicles.removeAt(index));
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Не удалось удалить ТС: $e'),
+                          backgroundColor: const Color(0xFFEB4244),
+                        ),
+                      );
+                    }
+                  }
+                } else {
+                  setState(() => _vehicles.removeAt(index));
                 }
-                final nextCar = _vehicles.isNotEmpty ? _vehicles.first : null;
-                try {
-                  await ref.read(authControllerProvider.notifier).updateProfile(
-                        carModel: nextCar?.modelName ?? '',
-                        carPlate: nextCar?.plateNumber ?? '',
-                      );
-                } catch (_) {}
               } else if (result is DriverVehicleItem) {
-                setState(() => _vehicles[index] = result);
-                try {
-                  await ref.read(authControllerProvider.notifier).updateProfile(
-                        carModel: result.modelName,
-                        carPlate: result.plateNumber,
+                final targetId = result.id ?? v.id;
+                if (targetId != null) {
+                  try {
+                    String? uploadedPhotoUrl = result.photoUrl;
+                    if (result.photoBytes != null && result.photoBytes != v.photoBytes) {
+                      uploadedPhotoUrl = await ref
+                          .read(mediaRepositoryProvider)
+                          .uploadImageBytes(result.photoBytes!, kind: 'vehicle_photo');
+                    }
+                    String? uploadedStsUrl = result.stsDocumentUrl;
+                    if (result.stsBytes != null && result.stsBytes != v.stsBytes) {
+                      uploadedStsUrl = await ref
+                          .read(mediaRepositoryProvider)
+                          .uploadImageBytes(result.stsBytes!, kind: 'sts_document');
+                    }
+
+                    final parts = result.modelName.trim().split(RegExp(r'\s+'));
+                    final brand =
+                        parts.isNotEmpty && parts.first.isNotEmpty ? parts.first : 'Авто';
+                    final model = parts.length > 1 ? parts.sublist(1).join(' ') : brand;
+                    final isBus = result.seatsCount > 8 ||
+                        result.vehicleType.toLowerCase().contains('автобус');
+
+                    final updated = await ref
+                        .read(profileExtrasRepositoryProvider)
+                        .updateVehicle(
+                          id: targetId,
+                          brand: brand,
+                          model: model,
+                          vehicleType: isBus ? 'bus' : 'car',
+                          plateNumber: result.plateNumber,
+                          color: result.color,
+                          seatsCount: result.seatsCount,
+                          photoUrl: uploadedPhotoUrl ?? '',
+                          stsDocumentUrl: uploadedStsUrl ?? '',
+                        );
+                    await ref.read(authControllerProvider.notifier).refreshProfile();
+                    if (!mounted) return;
+                    setState(() {
+                      _vehicles[index] = DriverVehicleItem(
+                        id: updated.id,
+                        modelName: updated.fullName,
+                        plateNumber: updated.plateNumber,
+                        color: updated.color ?? result.color,
+                        seatsCount: updated.seatsCount,
+                        vehicleType: updated.vehicleType == 'bus' ? 'Автобус' : 'Легковой',
+                        isVerified: updated.isVerified,
+                        photoBytes: result.photoBytes,
+                        photoUrl: updated.photoUrl,
+                        stsBytes: result.stsBytes,
+                        stsDocumentUrl: updated.stsDocumentUrl,
                       );
-                } catch (_) {}
+                    });
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Не удалось обновить ТС: $e'),
+                          backgroundColor: const Color(0xFFEB4244),
+                        ),
+                      );
+                    }
+                  }
+                } else {
+                  setState(() => _vehicles[index] = result);
+                }
               }
             },
             borderRadius: BorderRadius.circular(12),
@@ -365,22 +444,17 @@ class _DriverVehiclesScreenState extends ConsumerState<DriverVehiclesScreen> {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   // Vehicle thumbnail (42x42, radius 8)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: SizedBox(
-                      width: 42,
+                  SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: AppVehiclePhoto(
                       height: 42,
-                      child: v.photoBytes != null
-                          ? Image.memory(v.photoBytes!, fit: BoxFit.cover)
-                          : Image.asset(
-                              resolveVehicleAsset(
-                                modelName: v.modelName,
-                                isBus: v.seatsCount > 8,
-                              ),
-                              fit: v.seatsCount > 8
-                                  ? BoxFit.contain
-                                  : BoxFit.cover,
-                            ),
+                      borderRadius: BorderRadius.circular(8),
+                      memoryBytes: v.photoBytes,
+                      photoUrl: v.photoUrl,
+                      modelName: v.modelName,
+                      colorLabel: v.color,
+                      isBus: v.seatsCount > 8,
                     ),
                   ),
                   const SizedBox(width: 13),
@@ -438,14 +512,19 @@ class _DriverVehiclesScreenState extends ConsumerState<DriverVehiclesScreen> {
                                 shape: BoxShape.circle,
                               ),
                             ),
-                            Text(
-                              '${v.seatsCount} ${_pluralSeats(v.seatsCount)}',
-                              style: const TextStyle(
-                                color: Color(0x7F0C0C0C),
-                                fontSize: 15,
-                                fontFamily: 'Gilroy',
-                                fontWeight: FontWeight.w400,
-                                height: 1.33,
+                            Flexible(
+                              child: Text(
+                                v.color.trim().isNotEmpty
+                                    ? '${v.color.trim()} · ${v.seatsCount} ${_pluralSeats(v.seatsCount)}'
+                                    : '${v.seatsCount} ${_pluralSeats(v.seatsCount)}',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0x7F0C0C0C),
+                                  fontSize: 15,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w400,
+                                  height: 1.33,
+                                ),
                               ),
                             ),
                           ],
@@ -484,21 +563,27 @@ class DriverVehicleItem {
   final String? id;
   final String modelName;
   final String plateNumber;
+  final String color;
   final int seatsCount;
   final String vehicleType;
   final bool isVerified;
   final Uint8List? photoBytes;
+  final String? photoUrl;
   final Uint8List? stsBytes;
+  final String? stsDocumentUrl;
 
   const DriverVehicleItem({
     this.id,
     required this.modelName,
     required this.plateNumber,
+    this.color = '',
     this.seatsCount = 4,
     this.vehicleType = 'Легковой',
     this.isVerified = true,
     this.photoBytes,
+    this.photoUrl,
     this.stsBytes,
+    this.stsDocumentUrl,
   });
 }
 

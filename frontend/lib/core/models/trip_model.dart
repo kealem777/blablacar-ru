@@ -22,6 +22,8 @@ class TripDriverSummary {
   final String? avatarUrl;
   final String? carModel;
   final String? carPlate;
+  final String? carColor;
+  final String? carPhotoUrl;
   final double ratingAvg;
   final int reviewsCount;
   final String ratingDisplay;
@@ -32,6 +34,8 @@ class TripDriverSummary {
     this.avatarUrl,
     this.carModel,
     this.carPlate,
+    this.carColor,
+    this.carPhotoUrl,
     this.ratingAvg = 5.0,
     this.reviewsCount = 0,
     this.ratingDisplay = '5 звезд, нет отзывов',
@@ -49,6 +53,8 @@ class TripDriverSummary {
       avatarUrl: json['avatar_url'] as String?,
       carModel: json['car_model'] as String?,
       carPlate: json['car_plate'] as String?,
+      carColor: json['car_color'] as String?,
+      carPhotoUrl: json['car_photo_url'] as String?,
       ratingAvg: reviews == 0 ? 5.0 : rating,
       reviewsCount: reviews,
       ratingDisplay: AppUser.formatRatingDisplay(

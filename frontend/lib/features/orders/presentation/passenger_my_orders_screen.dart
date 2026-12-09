@@ -474,7 +474,7 @@ class _PassengerMyOrdersScreenState
             (booking.carModel == null ||
                 booking.carModel!.toLowerCase().contains('camry')))
         ? 'Solaris StarLiner'
-        : (booking.carModel ?? (isBus ? 'Solaris StarLiner' : 'Toyota Camry'));
+        : (booking.carModel ?? (isBus ? 'Solaris StarLiner' : 'Легковой автомобиль'));
     final vehiclePlate =
         (isBus && (booking.carPlate == null || booking.carPlate!.contains('7777')))
             ? '7841HX-7'

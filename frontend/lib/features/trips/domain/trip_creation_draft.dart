@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../core/models/geo_place.dart';
 
@@ -15,6 +16,8 @@ class DriverVehicleItem {
   final int seatsCount;
   final bool isDefault;
   final String vehicleType; // 'car' | 'bus'
+  final String? photoUrl;
+  final Uint8List? photoBytes;
 
   const DriverVehicleItem({
     required this.id,
@@ -24,6 +27,8 @@ class DriverVehicleItem {
     required this.seatsCount,
     this.isDefault = false,
     this.vehicleType = 'car',
+    this.photoUrl,
+    this.photoBytes,
   });
 }
 

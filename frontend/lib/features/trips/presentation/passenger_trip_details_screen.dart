@@ -593,6 +593,8 @@ class _PassengerTripDetailsScreenState
                         fallbackAvatarUrl: trip.driverAvatarUrl,
                         fallbackCarModel: trip.vehicleName,
                         fallbackCarPlate: trip.vehiclePlate,
+                        fallbackCarColor: trip.vehicleColor,
+                        fallbackCarPhotoUrl: trip.vehiclePhotoUrl,
                         isDriver: true,
                         isBus: trip.isBus,
                         routeSummary: '${trip.startPoint} → ${trip.endPoint}',
@@ -701,7 +703,9 @@ class _PassengerTripDetailsScreenState
           AppVehiclePhoto(
             height: 165,
             borderRadius: const BorderRadius.all(Radius.circular(10)),
+            photoUrl: trip.vehiclePhotoUrl,
             modelName: trip.vehicleName,
+            colorLabel: trip.vehicleColor,
             isBus: trip.isBus,
           ),
 
@@ -720,7 +724,9 @@ class _PassengerTripDetailsScreenState
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  trip.vehicleName,
+                  (trip.vehicleColor != null && trip.vehicleColor!.trim().isNotEmpty)
+                      ? '${trip.vehicleName} · ${trip.vehicleColor!.trim()}'
+                      : trip.vehicleName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(

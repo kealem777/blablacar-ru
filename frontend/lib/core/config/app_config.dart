@@ -13,6 +13,28 @@ class AppConfig {
     defaultValue: 'https://blablacar-ru.vercel.app/api/v1',
   );
 
+  /// Базовый домен API без `/api/v1` (например `https://blablacar-ru.vercel.app`).
+  static String get apiOrigin {
+    final trimmed = apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+    if (trimmed.endsWith('/api/v1')) {
+      return trimmed.substring(0, trimmed.length - '/api/v1'.length);
+    }
+    return trimmed;
+  }
+
+  /// Преобразует путь вида `/api/v1/media/<id>` или `https://...` в полный URL.
+  /// Устаревшие заглушки `local://...` отфильтровывает (возвращает `null`).
+  static String? resolveMediaUrl(String? raw) {
+    if (raw == null) return null;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty || trimmed.startsWith('local://')) return null;
+    if (trimmed.startsWith('/')) return '$apiOrigin$trimmed';
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    return null;
+  }
+
   /// Публичный токен Mapbox (pk.*). Передаётся через `--dart-define=MAPBOX_TOKEN=pk...`
   /// (в APK). В Web-версии токен подтягивается с сервера (`/config`), чтобы
   /// он не хранился в репозитории.

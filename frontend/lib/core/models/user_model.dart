@@ -7,11 +7,13 @@ class AppUser {
   final String phone;
   final String? fullName;
   final String? avatarUrl;
+  final String? city;
   final String role; // 'passenger' | 'driver' | 'both'
   final String status; // 'active' | 'blocked' | 'pending_verification'
   final String? carModel;
   final String? carPlate;
   final String? carColor;
+  final String? carPhotoUrl;
   final double ratingAvg;
   final int reviewsCount;
   final String ratingDisplay;
@@ -22,11 +24,13 @@ class AppUser {
     required this.phone,
     this.fullName,
     this.avatarUrl,
+    this.city,
     this.role = 'passenger',
     this.status = 'active',
     this.carModel,
     this.carPlate,
     this.carColor,
+    this.carPhotoUrl,
     this.ratingAvg = 5.0,
     this.reviewsCount = 0,
     this.ratingDisplay = '5 звезд, нет отзывов',
@@ -61,11 +65,13 @@ class AppUser {
       phone: (json['phone'] ?? '').toString(),
       fullName: json['full_name'] as String?,
       avatarUrl: json['avatar_url'] as String?,
+      city: json['city'] as String?,
       role: (json['role'] as String?) ?? 'passenger',
       status: (json['status'] as String?) ?? 'active',
       carModel: json['car_model'] as String?,
       carPlate: json['car_plate'] as String?,
       carColor: json['car_color'] as String?,
+      carPhotoUrl: json['car_photo_url'] as String?,
       ratingAvg: reviews == 0 ? 5.0 : rating,
       reviewsCount: reviews,
       ratingDisplay: formatRatingDisplay(
@@ -81,11 +87,13 @@ class AppUser {
   AppUser copyWith({
     String? fullName,
     String? avatarUrl,
+    String? city,
     String? role,
     String? status,
     String? carModel,
     String? carPlate,
     String? carColor,
+    String? carPhotoUrl,
     double? ratingAvg,
     int? reviewsCount,
   }) {
@@ -96,11 +104,13 @@ class AppUser {
       phone: phone,
       fullName: fullName ?? this.fullName,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      city: city ?? this.city,
       role: role ?? this.role,
       status: status ?? this.status,
       carModel: carModel ?? this.carModel,
       carPlate: carPlate ?? this.carPlate,
       carColor: carColor ?? this.carColor,
+      carPhotoUrl: carPhotoUrl ?? this.carPhotoUrl,
       ratingAvg: nextRating,
       reviewsCount: nextReviews,
       ratingDisplay: formatRatingDisplay(nextRating, nextReviews),

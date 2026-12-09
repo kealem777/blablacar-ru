@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../core/providers/app_providers.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/widgets/app_media.dart';
 import 'driver_vehicles_screen.dart';
 
@@ -36,6 +36,12 @@ class _DriverAddVehicleScreenState
     'Audi': ['A4', 'A6', 'Q5', 'Q7'],
     'BMW': ['3 Series', '5 Series', 'X3', 'X5'],
     'Bugatti': ['Chiron', 'Veyron'],
+    'Chery': ['Tiggo 4', 'Tiggo 7 Pro', 'Tiggo 8 Pro', 'Arrizo 8'],
+    'Chevrolet': ['Camaro', 'Cruze', 'Aveo', 'Lacetti', 'Captiva', 'Cobalt', 'Niva'],
+    'Ford': ['Focus', 'Mondeo', 'Kuga', 'Transit'],
+    'Geely': ['Coolray', 'Atlas Pro', 'Monjaro', 'Emgrand'],
+    'Haval': ['Jolion', 'F7', 'Dargo', 'M6'],
+    'Honda': ['Civic', 'Accord', 'CR-V'],
     'Hyundai': ['Solaris', 'Elantra', 'Sonata', 'Tucson'],
     'Infiniti': [
       'EX',
@@ -58,11 +64,32 @@ class _DriverAddVehicleScreenState
     'Isuzu': ['D-Max', 'MU-X'],
     'Iveco': ['Daily', 'Eurocargo'],
     'Kia': ['Rio', 'K5', 'Sportage', 'Ceed'],
+    'Lada (ВАЗ)': ['Granta', 'Vesta', 'Largus', 'Niva Travel', 'Niva Legend'],
+    'Lexus': ['ES', 'IS', 'RX', 'LX'],
+    'Mazda': ['3', '6', 'CX-5', 'CX-9'],
     'Mercedes-Benz': ['E-Class', 'V-Class', 'Sprinter'],
+    'Mitsubishi': ['Lancer', 'Outlander', 'Pajero', 'ASX'],
+    'Nissan': ['Almera', 'Qashqai', 'X-Trail', 'Teana'],
+    'Renault': ['Logan', 'Sandero', 'Duster', 'Kaptur', 'Arkana'],
+    'Skoda': ['Rapid', 'Octavia', 'Kodiaq', 'Superb'],
     'Solaris': ['StarLiner', 'Urbino'],
     'Toyota': ['Camry', 'Corolla', 'RAV4', 'Land Cruiser'],
     'Volkswagen': ['Polo', 'Passat', 'Tiguan', 'Caravelle'],
+    'ГАЗ': ['Газель Next', 'Соболь', 'Волга'],
+    'ПАЗ': ['3205', 'Вектор Next'],
+    'УАЗ': ['Патриот', 'Хантер', 'Буханка'],
   };
+
+  static const List<String> _quickColors = [
+    'Белый',
+    'Чёрный',
+    'Серебристый',
+    'Серый',
+    'Синий',
+    'Красный',
+    'Жёлтый',
+    'Зелёный',
+  ];
 
   String? _selectedBrand;
   String? _selectedModel;
@@ -72,22 +99,30 @@ class _DriverAddVehicleScreenState
   bool _showValidationErrors = false;
   Uint8List? _photoBytes;
   Uint8List? _stsBytes;
+  String? _existingPhotoUrl;
+  String? _existingStsUrl;
   final ImagePicker _picker = ImagePicker();
   final TextEditingController _capacityController = TextEditingController();
   final FocusNode _capacityFocus = FocusNode();
+  final TextEditingController _plateController = TextEditingController();
+  final FocusNode _plateFocus = FocusNode();
+  final TextEditingController _colorController = TextEditingController();
+  final FocusNode _colorFocus = FocusNode();
 
   Future<void> _pickVehiclePhoto(ImageSource source) async {
     try {
       final file = await _picker.pickImage(
         source: source,
-        maxWidth: 1600,
-        imageQuality: 85,
+        maxWidth: 1200,
+        maxHeight: 1200,
+        imageQuality: 80,
       );
       if (file == null) return;
       final bytes = await file.readAsBytes();
       if (!mounted) return;
       setState(() {
         _photoBytes = bytes;
+        _existingPhotoUrl = null;
         _photoAdded = true;
       });
     } catch (e) {
@@ -110,17 +145,46 @@ class _DriverAddVehicleScreenState
     _capacityController.addListener(() {
       if (mounted) setState(() {});
     });
+    _plateFocus.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _plateController.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _colorFocus.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _colorController.addListener(() {
+      if (mounted) setState(() {});
+    });
     final v = widget.initialVehicle;
     if (v != null) {
-      final parts = v.modelName.split(' ');
-      _selectedBrand = parts.isNotEmpty ? parts.first : null;
-      _selectedModel = parts.length > 1 ? parts.sublist(1).join(' ') : null;
+      final rawName = v.modelName.trim();
+      String? matchedBrand;
+      for (final key in _brandsAndModels.keys) {
+        if (rawName.toLowerCase().startsWith('${key.toLowerCase()} ')) {
+          matchedBrand = key;
+          break;
+        }
+      }
+      if (matchedBrand != null) {
+        _selectedBrand = matchedBrand;
+        _selectedModel = rawName.substring(matchedBrand.length).trim();
+      } else {
+        final parts = rawName.split(RegExp(r'\s+'));
+        _selectedBrand = parts.isNotEmpty && parts.first.isNotEmpty ? parts.first : null;
+        _selectedModel = parts.length > 1 ? parts.sublist(1).join(' ') : null;
+      }
       _selectedType = v.vehicleType;
       _capacityController.text = '${v.seatsCount}';
+      _plateController.text = v.plateNumber;
+      _colorController.text = v.color;
       _photoBytes = v.photoBytes;
       _stsBytes = v.stsBytes;
-      _photoAdded = true;
-      _stsAdded = true;
+      _existingPhotoUrl = AppConfig.resolveMediaUrl(v.photoUrl);
+      _existingStsUrl = AppConfig.resolveMediaUrl(v.stsDocumentUrl);
+      _photoAdded = _photoBytes != null || _existingPhotoUrl != null;
+      _stsAdded = _stsBytes != null || _existingStsUrl != null;
     }
   }
 
@@ -128,12 +192,17 @@ class _DriverAddVehicleScreenState
   void dispose() {
     _capacityController.dispose();
     _capacityFocus.dispose();
+    _plateController.dispose();
+    _plateFocus.dispose();
+    _colorController.dispose();
+    _colorFocus.dispose();
     super.dispose();
   }
 
   bool get _canSubmit =>
       _selectedBrand != null &&
       _selectedModel != null &&
+      _plateController.text.trim().length >= 2 &&
       _selectedType != null;
 
   void _pickBrand() {
@@ -747,11 +816,12 @@ class _DriverAddVehicleScreenState
   }
 
   Future<void> _onSubmit() async {
-    if (_selectedBrand == null || _selectedModel == null) {
+    final plate = _plateController.text.trim().toUpperCase();
+    if (_selectedBrand == null || _selectedModel == null || plate.length < 2) {
       setState(() => _showValidationErrors = true);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Выберите марку и модель автомобиля'),
+          content: Text('Выберите марку, модель и введите госномер автомобиля'),
           backgroundColor: Color(0xFFEB4244),
         ),
       );
@@ -767,30 +837,28 @@ class _DriverAddVehicleScreenState
       );
       if (!mounted || stsBytes == null) return;
       _stsBytes = stsBytes;
+      _existingStsUrl = null;
+      _stsAdded = true;
     }
 
     final isBus = _selectedType == 'Автобус';
     final parsedSeats = int.tryParse(_capacityController.text.trim());
-    final plate = widget.initialVehicle?.plateNumber ?? 'А 123 ВС 77';
     final modelFull = '$_selectedBrand $_selectedModel';
-
-    if (ref.read(authControllerProvider).isAuthenticated) {
-      ref
-          .read(authControllerProvider.notifier)
-          .updateProfile(carModel: modelFull, carPlate: plate)
-          .catchError((_) => ref.read(authControllerProvider).user!);
-    }
 
     if (!mounted) return;
     Navigator.of(context).pop(
       DriverVehicleItem(
+        id: widget.initialVehicle?.id,
         modelName: modelFull,
         plateNumber: plate,
+        color: _colorController.text.trim(),
         seatsCount: parsedSeats ?? (isBus ? 24 : 4),
         vehicleType: _selectedType!,
         isVerified: true,
         photoBytes: _photoBytes,
+        photoUrl: _photoAdded ? _existingPhotoUrl : null,
         stsBytes: _stsBytes,
+        stsDocumentUrl: _stsAdded ? _existingStsUrl : null,
       ),
     );
   }
@@ -976,6 +1044,147 @@ class _DriverAddVehicleScreenState
                             ),
                           ),
                           const SizedBox(height: 11),
+                          Container(
+                            width: double.infinity,
+                            height: 52,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: (_showValidationErrors &&
+                                          _plateController.text.trim().length < 2)
+                                      ? const Color(0xFFEB4244)
+                                      : (_plateFocus.hasFocus
+                                          ? const Color(0xFF0C0C0C)
+                                          : const Color(0xFFE4E5E6)),
+                                  width: 1,
+                                ),
+                              ),
+                            ),
+                            child: TextField(
+                              controller: _plateController,
+                              focusNode: _plateFocus,
+                              textCapitalization: TextCapitalization.characters,
+                              cursorColor: const Color(0xFF0C0C0C),
+                              style: const TextStyle(
+                                color: Color(0xFF0C0C0C),
+                                fontSize: 15,
+                                fontFamily: 'Gilroy',
+                                fontWeight: FontWeight.w400,
+                              ),
+                              decoration: InputDecoration(
+                                labelText: 'Госномер (например, А 123 ВС 77)',
+                                labelStyle: TextStyle(
+                                  color: _plateFocus.hasFocus
+                                      ? const Color(0xFF0C0C0C)
+                                      : const Color(0x7F0C0C0C),
+                                  fontSize: 15,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w400,
+                                ),
+                                floatingLabelStyle: TextStyle(
+                                  color: _plateFocus.hasFocus
+                                      ? const Color(0xFF0C0C0C)
+                                      : const Color(0x7F0C0C0C),
+                                  fontSize: 12,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w400,
+                                ),
+                                border: InputBorder.none,
+                                isDense: true,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 11),
+                          Container(
+                            width: double.infinity,
+                            height: 52,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: _colorFocus.hasFocus
+                                      ? const Color(0xFF0C0C0C)
+                                      : const Color(0xFFE4E5E6),
+                                  width: 1,
+                                ),
+                              ),
+                            ),
+                            child: TextField(
+                              controller: _colorController,
+                              focusNode: _colorFocus,
+                              textCapitalization: TextCapitalization.sentences,
+                              cursorColor: const Color(0xFF0C0C0C),
+                              style: const TextStyle(
+                                color: Color(0xFF0C0C0C),
+                                fontSize: 15,
+                                fontFamily: 'Gilroy',
+                                fontWeight: FontWeight.w400,
+                              ),
+                              decoration: InputDecoration(
+                                labelText: 'Цвет автомобиля (например, Жёлтый)',
+                                labelStyle: TextStyle(
+                                  color: _colorFocus.hasFocus
+                                      ? const Color(0xFF0C0C0C)
+                                      : const Color(0x7F0C0C0C),
+                                  fontSize: 15,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w400,
+                                ),
+                                floatingLabelStyle: TextStyle(
+                                  color: _colorFocus.hasFocus
+                                      ? const Color(0xFF0C0C0C)
+                                      : const Color(0x7F0C0C0C),
+                                  fontSize: 12,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w400,
+                                ),
+                                border: InputBorder.none,
+                                isDense: true,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            height: 32,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: _quickColors.length,
+                              separatorBuilder: (_, _) => const SizedBox(width: 6),
+                              itemBuilder: (_, idx) {
+                                final c = _quickColors[idx];
+                                final selected = _colorController.text.trim().toLowerCase() == c.toLowerCase();
+                                return ChoiceChip(
+                                  label: Text(
+                                    c,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontFamily: 'Gilroy',
+                                      color: selected ? const Color(0xFF1EB74D) : const Color(0xFF0C0C0C),
+                                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                                    ),
+                                  ),
+                                  selected: selected,
+                                  selectedColor: const Color(0xFFE8F8ED),
+                                  backgroundColor: const Color(0xFFF7F7F8),
+                                  side: BorderSide(
+                                    color: selected ? const Color(0xFF1EB74D) : const Color(0xFFE4E5E6),
+                                  ),
+                                  showCheckmark: false,
+                                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                                  onSelected: (_) => setState(() => _colorController.text = c),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 11),
                           if (_photoAdded)
                             SizedBox(
                               width: double.infinity,
@@ -987,7 +1196,9 @@ class _DriverAddVehicleScreenState
                                     height: 175,
                                     borderRadius: BorderRadius.circular(8),
                                     memoryBytes: _photoBytes,
+                                    photoUrl: _existingPhotoUrl,
                                     modelName: '$_selectedBrand $_selectedModel',
+                                    colorLabel: _colorController.text.trim(),
                                     isBus: _selectedType == 'Автобус',
                                   ),
                                   Positioned(
@@ -997,6 +1208,7 @@ class _DriverAddVehicleScreenState
                                       onTap: () => setState(() {
                                         _photoAdded = false;
                                         _photoBytes = null;
+                                        _existingPhotoUrl = null;
                                       }),
                                       child: Container(
                                         width: 28,
@@ -1397,9 +1609,9 @@ class _DriverVehicleStsScreenState extends State<DriverVehicleStsScreen> {
     try {
       final XFile? file = await _picker.pickImage(
         source: source,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 85,
+        maxWidth: 1200,
+        maxHeight: 1200,
+        imageQuality: 80,
       );
       if (!mounted) return;
       if (file != null) {

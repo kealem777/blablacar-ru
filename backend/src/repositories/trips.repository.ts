@@ -39,6 +39,8 @@ export interface TripWithDriverRow {
   driver_avatar_url: string | null;
   driver_car_model: string | null;
   driver_car_plate: string | null;
+  driver_car_color: string | null;
+  driver_car_photo_url: string | null;
   driver_rating_avg: string | number;
   driver_reviews_count: number;
 }
@@ -118,6 +120,8 @@ export const tripsRepository = {
               u.avatar_url AS driver_avatar_url,
               COALESCE(NULLIF(TRIM(CONCAT_WS(' ', v.brand, v.model)), ''), u.car_model) AS driver_car_model,
               COALESCE(v.plate_number, u.car_plate) AS driver_car_plate,
+              COALESCE(v.color, u.car_color) AS driver_car_color,
+              v.photo_url AS driver_car_photo_url,
               u.rating_avg AS driver_rating_avg,
               u.reviews_count AS driver_reviews_count
        FROM trips t
@@ -259,6 +263,8 @@ export const tripsRepository = {
               u.avatar_url AS driver_avatar_url,
               COALESCE(NULLIF(TRIM(CONCAT_WS(' ', v.brand, v.model)), ''), u.car_model) AS driver_car_model,
               COALESCE(v.plate_number, u.car_plate) AS driver_car_plate,
+              COALESCE(v.color, u.car_color) AS driver_car_color,
+              v.photo_url AS driver_car_photo_url,
               u.rating_avg AS driver_rating_avg,
               u.reviews_count AS driver_reviews_count
        FROM trips t

@@ -62,7 +62,7 @@ class _SessionBootstrapScreenState
       return HomeScreen(
         userName: user.displayName,
         phoneNumber: user.phone,
-        selectedCity: 'Павловск',
+        selectedCity: user.city ?? 'Москва',
         role: user.isDriver ? UserTripRole.driver : UserTripRole.passenger,
       );
     }

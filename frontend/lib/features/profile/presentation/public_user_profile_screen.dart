@@ -19,6 +19,8 @@ class PublicUserProfileScreen extends ConsumerStatefulWidget {
   final String? fallbackAvatarUrl;
   final String? fallbackCarModel;
   final String? fallbackCarPlate;
+  final String? fallbackCarColor;
+  final String? fallbackCarPhotoUrl;
   final bool isDriver;
   final bool isBus;
   final String? routeSummary;
@@ -32,6 +34,8 @@ class PublicUserProfileScreen extends ConsumerStatefulWidget {
     this.fallbackAvatarUrl,
     this.fallbackCarModel,
     this.fallbackCarPlate,
+    this.fallbackCarColor,
+    this.fallbackCarPhotoUrl,
     this.isDriver = true,
     this.isBus = false,
     this.routeSummary,
@@ -79,6 +83,8 @@ class _PublicUserProfileScreenState
     final carPlate = widget.isBus
         ? widget.fallbackCarPlate
         : (_remoteUser?.carPlate ?? widget.fallbackCarPlate);
+    final carColor = _remoteUser?.carColor ?? widget.fallbackCarColor;
+    final carPhotoUrl = _remoteUser?.carPhotoUrl ?? widget.fallbackCarPhotoUrl;
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
     return Scaffold(
@@ -249,7 +255,9 @@ class _PublicUserProfileScreenState
                           children: [
                             AppVehiclePhoto(
                               height: 165,
+                              photoUrl: carPhotoUrl,
                               modelName: carModel,
+                              colorLabel: carColor,
                               isBus: widget.isBus,
                             ),
                             const SizedBox(height: 12),
@@ -258,7 +266,9 @@ class _PublicUserProfileScreenState
                               children: [
                                 Flexible(
                                   child: Text(
-                                    carModel,
+                                    (carColor != null && carColor.trim().isNotEmpty)
+                                        ? '$carModel · ${carColor.trim()}'
+                                        : carModel,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       color: Color(0xFF0C0C0C),

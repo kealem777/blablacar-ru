@@ -1,8 +1,9 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:blablacar_ru/core/providers/app_providers.dart';
+import 'package:blablacar_ru/core/utils/input_formatters.dart';
 import 'package:blablacar_ru/core/widgets/app_media.dart';
 
 /// Screen: "Личные данные" (Edit user name, photo & phone number)
@@ -32,16 +33,16 @@ class _ProfilePersonalDataScreenState
   final ImagePicker _picker = ImagePicker();
   Uint8List? _pickedBytes;
   bool _photoChanged = false;
+  bool _isSaving = false;
 
   bool get _hasChanges =>
       _photoChanged ||
-      _nameController.text.trim() != widget.initialName ||
-      _phoneController.text.trim() != widget.initialPhone;
+      _nameController.text.trim() != widget.initialName.trim();
 
   bool get _canSave =>
+      !_isSaving &&
       _hasChanges &&
-      _nameController.text.trim().isNotEmpty &&
-      _phoneController.text.trim().isNotEmpty;
+      isValidPersonName(_nameController.text);
 
   @override
   void initState() {
@@ -65,7 +66,7 @@ class _ProfilePersonalDataScreenState
         source: source,
         maxWidth: 800,
         maxHeight: 800,
-        imageQuality: 85,
+        imageQuality: 80,
       );
       if (file == null || !mounted) return;
       final bytes = await file.readAsBytes();
@@ -225,14 +226,46 @@ class _ProfilePersonalDataScreenState
     );
   }
 
-  void _save() {
+  Future<void> _save() async {
+    if (!_canSave) return;
     final name = _nameController.text.trim();
     final phone = _phoneController.text.trim();
-    if (_pickedBytes != null) {
-      ref.read(localAvatarBytesProvider.notifier).setBytes(_pickedBytes);
+
+    setState(() => _isSaving = true);
+    try {
+      String? uploadedUrl;
+      if (_pickedBytes != null) {
+        uploadedUrl = await ref
+            .read(mediaRepositoryProvider)
+            .uploadImageBytes(_pickedBytes!, kind: 'avatar');
+      }
+
+      if (ref.read(authControllerProvider).isAuthenticated) {
+        await ref.read(authControllerProvider.notifier).updateProfile(
+              fullName: name,
+              avatarUrl: uploadedUrl,
+            );
+        if (uploadedUrl != null && uploadedUrl.isNotEmpty) {
+          ref.read(localAvatarBytesProvider.notifier).setBytes(null);
+        }
+      } else if (_pickedBytes != null) {
+        ref.read(localAvatarBytesProvider.notifier).setBytes(_pickedBytes);
+      }
+
+      if (!mounted) return;
+      widget.onSaved?.call(name, phone);
+      Navigator.of(context).pop({'name': name, 'phone': phone});
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось сохранить профиль: $e'),
+          backgroundColor: const Color(0xFFEB4244),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
-    widget.onSaved?.call(name, phone);
-    Navigator.of(context).pop({'name': name, 'phone': phone});
   }
 
   @override
@@ -356,6 +389,7 @@ class _ProfilePersonalDataScreenState
                       label: 'Имя',
                       controller: _nameController,
                       keyboardType: TextInputType.name,
+                      inputFormatters: [personNameInputFormatter],
                     ),
                     const SizedBox(height: 8),
 
@@ -364,6 +398,7 @@ class _ProfilePersonalDataScreenState
                       label: 'Номер телефона',
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
+                      readOnly: true,
                       suffixIcon: const Icon(
                         Icons.phone_rounded,
                         size: 18,
@@ -390,7 +425,7 @@ class _ProfilePersonalDataScreenState
                 height: 48,
                 child: _canSave
                     ? ElevatedButton(
-                        onPressed: _save,
+                        onPressed: _isSaving ? null : _save,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF1EB74D),
                           foregroundColor: Colors.white,
@@ -399,16 +434,25 @@ class _ProfilePersonalDataScreenState
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        child: const Text(
-                          'Сохранить',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontFamily: 'Gilroy',
-                            fontWeight: FontWeight.w600,
-                            height: 1.33,
-                          ),
-                        ),
+                        child: _isSaving
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text(
+                                'Сохранить',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontFamily: 'Gilroy',
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.33,
+                                ),
+                              ),
                       )
                     : OutlinedButton(
                         onPressed: null,
@@ -444,6 +488,8 @@ class _ProfilePersonalDataScreenState
     required String label,
     required TextEditingController controller,
     required TextInputType keyboardType,
+    bool readOnly = false,
+    List<TextInputFormatter>? inputFormatters,
     Widget? suffixIcon,
   }) {
     return Container(
@@ -473,9 +519,13 @@ class _ProfilePersonalDataScreenState
                 TextField(
                   controller: controller,
                   keyboardType: keyboardType,
+                  readOnly: readOnly,
+                  inputFormatters: inputFormatters,
                   cursorColor: const Color(0xFF0C0C0C),
-                  style: const TextStyle(
-                    color: Color(0xFF0C0C0C),
+                  style: TextStyle(
+                    color: readOnly
+                        ? const Color(0xFF61636B)
+                        : const Color(0xFF0C0C0C),
                     fontSize: 15,
                     fontFamily: 'Gilroy',
                     fontWeight: FontWeight.w400,

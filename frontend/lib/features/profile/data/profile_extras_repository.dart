@@ -7,6 +7,7 @@ class VehicleRecord {
     required this.model,
     required this.vehicleType,
     required this.plateNumber,
+    this.color,
     required this.seatsCount,
     this.photoUrl,
     this.stsDocumentUrl,
@@ -18,6 +19,7 @@ class VehicleRecord {
   final String model;
   final String vehicleType;
   final String plateNumber;
+  final String? color;
   final int seatsCount;
   final String? photoUrl;
   final String? stsDocumentUrl;
@@ -32,6 +34,7 @@ class VehicleRecord {
       model: (json['model'] ?? '').toString(),
       vehicleType: (json['vehicle_type'] ?? 'car').toString(),
       plateNumber: (json['plate_number'] ?? '').toString(),
+      color: json['color']?.toString(),
       seatsCount: (json['seats_count'] as num?)?.toInt() ?? 4,
       photoUrl: json['photo_url']?.toString(),
       stsDocumentUrl: json['sts_document_url']?.toString(),
@@ -215,6 +218,7 @@ class ProfileExtrasRepository {
     required String model,
     String vehicleType = 'car',
     required String plateNumber,
+    String? color,
     int seatsCount = 4,
     String? photoUrl,
     String? stsDocumentUrl,
@@ -226,9 +230,38 @@ class ProfileExtrasRepository {
         'model': model,
         'vehicle_type': vehicleType,
         'plate_number': plateNumber,
+        if (color != null && color.trim().isNotEmpty) 'color': color.trim(),
         'seats_count': seatsCount,
         if (photoUrl != null && photoUrl.isNotEmpty) 'photo_url': photoUrl,
         if (stsDocumentUrl != null && stsDocumentUrl.isNotEmpty) 'sts_document_url': stsDocumentUrl,
+        'website': '',
+      },
+    );
+    return VehicleRecord.fromJson(Map<String, dynamic>.from(data['vehicle'] as Map));
+  }
+
+  Future<VehicleRecord> updateVehicle({
+    required String id,
+    String? brand,
+    String? model,
+    String? vehicleType,
+    String? plateNumber,
+    String? color,
+    int? seatsCount,
+    String? photoUrl,
+    String? stsDocumentUrl,
+  }) async {
+    final data = await _api.patch<Map<String, dynamic>>(
+      '/vehicles/$id',
+      data: {
+        'brand': ?brand,
+        'model': ?model,
+        'vehicle_type': ?vehicleType,
+        'plate_number': ?plateNumber,
+        'color': ?color,
+        'seats_count': ?seatsCount,
+        'photo_url': ?photoUrl,
+        'sts_document_url': ?stsDocumentUrl,
         'website': '',
       },
     );

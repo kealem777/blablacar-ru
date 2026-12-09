@@ -14,6 +14,7 @@ class UsersRepository {
   Future<AppUser> updateMe({
     String? fullName,
     String? avatarUrl,
+    String? city,
     String? role,
     String? carModel,
     String? carPlate,
@@ -22,6 +23,7 @@ class UsersRepository {
     final payload = <String, dynamic>{
       if (fullName != null) 'full_name': fullName.trim(),
       'avatar_url': ?avatarUrl,
+      if (city != null) 'city': city.trim(),
       'role': ?role,
       if (carModel != null) 'car_model': carModel.trim(),
       if (carPlate != null) 'car_plate': carPlate.trim(),

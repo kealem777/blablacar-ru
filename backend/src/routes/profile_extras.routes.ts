@@ -47,12 +47,69 @@ function parseTripIdParam(req: Request): string {
 // ============================================================================
 // 1. VEHICLES (/api/v1/vehicles)
 // ============================================================================
+const VALID_MEDIA_URL_RE = /^(\/api\/v1\/media\/[0-9a-f-]+|https?:\/\/.+)$/i;
+
+function normalizeMediaUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.startsWith('local://') || !VALID_MEDIA_URL_RE.test(trimmed)) {
+    return null;
+  }
+  return sanitizeText(trimmed, 2048);
+}
+
+async function syncUserPrimaryVehicle(userId: string): Promise<void> {
+  const { rows } = await query<{
+    brand: string;
+    model: string;
+    plate_number: string;
+    color: string | null;
+  }>(
+    `SELECT brand, model, plate_number, color
+     FROM vehicles
+     WHERE user_id = $1
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [userId]
+  );
+
+  const latest = rows[0];
+  if (latest) {
+    const fullModel = `${latest.brand} ${latest.model}`.trim();
+    await query(
+      `UPDATE users
+       SET car_model = $1, car_plate = $2, car_color = $3
+       WHERE id = $4`,
+      [fullModel, latest.plate_number, latest.color ?? null, userId]
+    );
+  } else {
+    await query(
+      `UPDATE users
+       SET car_model = NULL, car_plate = NULL, car_color = NULL
+       WHERE id = $1`,
+      [userId]
+    );
+  }
+}
+
 const createVehicleSchema = z.object({
   brand: z.string().trim().min(1, 'Укажите марку ТС').max(80),
   model: z.string().trim().min(1, 'Укажите модель ТС').max(80),
   vehicle_type: z.enum(['car', 'bus']).default('car'),
   plate_number: z.string().trim().min(2, 'Укажите госномер ТС').max(20),
+  color: z.string().trim().max(50).optional().nullable(),
   seats_count: z.coerce.number().int().min(1).max(60).default(4),
+  photo_url: z.string().trim().max(2048).optional().nullable(),
+  sts_document_url: z.string().trim().max(2048).optional().nullable(),
+});
+
+const updateVehicleSchema = z.object({
+  brand: z.string().trim().min(1, 'Укажите марку ТС').max(80).optional(),
+  model: z.string().trim().min(1, 'Укажите модель ТС').max(80).optional(),
+  vehicle_type: z.enum(['car', 'bus']).optional(),
+  plate_number: z.string().trim().min(2, 'Укажите госномер ТС').max(20).optional(),
+  color: z.string().trim().max(50).optional().nullable(),
+  seats_count: z.coerce.number().int().min(1).max(60).optional(),
   photo_url: z.string().trim().max(2048).optional().nullable(),
   sts_document_url: z.string().trim().max(2048).optional().nullable(),
 });
@@ -62,7 +119,7 @@ export const vehiclesRouter = Router();
 vehiclesRouter.get('/', requireAuth, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   try {
     const { rows } = await query(
-      `SELECT id, user_id, brand, model, vehicle_type, plate_number, seats_count,
+      `SELECT id, user_id, brand, model, vehicle_type, plate_number, color, seats_count,
               photo_url, sts_document_url, is_verified, created_at, updated_at
        FROM vehicles
        WHERE user_id = $1
@@ -79,9 +136,9 @@ vehiclesRouter.post('/', requireAuth, antiBotGuard, async (req: AuthenticatedReq
   try {
     const data = parseBody(createVehicleSchema, req);
     const { rows } = await query(
-      `INSERT INTO vehicles (user_id, brand, model, vehicle_type, plate_number, seats_count, photo_url, sts_document_url)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING id, user_id, brand, model, vehicle_type, plate_number, seats_count,
+      `INSERT INTO vehicles (user_id, brand, model, vehicle_type, plate_number, color, seats_count, photo_url, sts_document_url)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id, user_id, brand, model, vehicle_type, plate_number, color, seats_count,
                  photo_url, sts_document_url, is_verified, created_at, updated_at`,
       [
         req.user!.id,
@@ -89,12 +146,83 @@ vehiclesRouter.post('/', requireAuth, antiBotGuard, async (req: AuthenticatedReq
         sanitizeText(data.model, 80) ?? data.model,
         data.vehicle_type,
         (sanitizeText(data.plate_number, 20) ?? data.plate_number).toUpperCase(),
+        data.color ? sanitizeText(data.color, 50) : null,
         data.seats_count,
-        data.photo_url ? sanitizeText(data.photo_url, 2048) : null,
-        data.sts_document_url ? sanitizeText(data.sts_document_url, 2048) : null,
+        normalizeMediaUrl(data.photo_url),
+        normalizeMediaUrl(data.sts_document_url),
       ]
     );
+    await syncUserPrimaryVehicle(req.user!.id);
     res.status(201).json({ ok: true, data: { vehicle: rows[0] } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+vehiclesRouter.patch('/:id', requireAuth, antiBotGuard, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  try {
+    const id = parseUuidParam(req);
+    const data = parseBody(updateVehicleSchema, req);
+
+    const sets: string[] = [];
+    const values: unknown[] = [];
+    let idx = 1;
+
+    if (data.brand !== undefined) {
+      sets.push(`brand = $${idx++}`);
+      values.push(sanitizeText(data.brand, 80) ?? data.brand);
+    }
+    if (data.model !== undefined) {
+      sets.push(`model = $${idx++}`);
+      values.push(sanitizeText(data.model, 80) ?? data.model);
+    }
+    if (data.vehicle_type !== undefined) {
+      sets.push(`vehicle_type = $${idx++}`);
+      values.push(data.vehicle_type);
+    }
+    if (data.plate_number !== undefined) {
+      sets.push(`plate_number = $${idx++}`);
+      values.push((sanitizeText(data.plate_number, 20) ?? data.plate_number).toUpperCase());
+    }
+    if (data.color !== undefined) {
+      sets.push(`color = $${idx++}`);
+      values.push(data.color ? sanitizeText(data.color, 50) : null);
+    }
+    if (data.seats_count !== undefined) {
+      sets.push(`seats_count = $${idx++}`);
+      values.push(data.seats_count);
+    }
+    if (data.photo_url !== undefined) {
+      sets.push(`photo_url = $${idx++}`);
+      values.push(normalizeMediaUrl(data.photo_url));
+    }
+    if (data.sts_document_url !== undefined) {
+      sets.push(`sts_document_url = $${idx++}`);
+      values.push(normalizeMediaUrl(data.sts_document_url));
+    }
+
+    if (sets.length === 0) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Нет полей для обновления');
+    }
+
+    sets.push('updated_at = now()');
+    values.push(id, req.user!.id);
+
+    const { rows } = await query(
+      `UPDATE vehicles
+       SET ${sets.join(', ')}
+       WHERE id = $${idx++} AND user_id = $${idx}
+       RETURNING id, user_id, brand, model, vehicle_type, plate_number, color, seats_count,
+                 photo_url, sts_document_url, is_verified, created_at, updated_at`,
+      values
+    );
+
+    if (!rows[0]) {
+      throw new AppError(404, 'VEHICLE_NOT_FOUND', 'Транспортное средство не найдено');
+    }
+
+    await syncUserPrimaryVehicle(req.user!.id);
+    res.json({ ok: true, data: { vehicle: rows[0] } });
   } catch (err) {
     next(err);
   }
@@ -110,6 +238,7 @@ vehiclesRouter.delete('/:id', requireAuth, antiBotGuard, async (req: Authenticat
     if (!rows[0]) {
       throw new AppError(404, 'VEHICLE_NOT_FOUND', 'Транспортное средство не найдено');
     }
+    await syncUserPrimaryVehicle(req.user!.id);
     res.json({ ok: true, data: { deleted_id: rows[0].id } });
   } catch (err) {
     next(err);

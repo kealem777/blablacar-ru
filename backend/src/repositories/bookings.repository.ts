@@ -241,11 +241,14 @@ export const bookingsRepository = {
       `SELECT b.*,
               t.from_settlement, t.to_settlement, t.departure_at, t.arrival_at,
               t.price_rub, t.vehicle_type, t.status AS trip_status,
-              u.full_name AS driver_name, u.car_model, u.car_plate,
+              u.full_name AS driver_name,
+              COALESCE(NULLIF(TRIM(CONCAT_WS(' ', v.brand, v.model)), ''), u.car_model) AS car_model,
+              COALESCE(v.plate_number, u.car_plate) AS car_plate,
               u.rating_avg AS driver_rating_avg, u.reviews_count AS driver_reviews_count
        FROM bookings b
        JOIN trips t ON t.id = b.trip_id
        JOIN users u ON u.id = t.driver_id
+       LEFT JOIN vehicles v ON v.id = t.vehicle_id
        WHERE b.passenger_id = $1
        ORDER BY b.created_at DESC
        LIMIT $2 OFFSET $3`,

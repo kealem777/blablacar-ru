@@ -10,7 +10,17 @@ const router = Router();
 
 const updateMeSchema = z.object({
   full_name: z.string().min(1).max(120).optional(),
-  avatar_url: z.string().url().max(500).nullable().optional(),
+  avatar_url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(
+      (val) => val.startsWith('/api/v1/media/') || /^https?:\/\/.+/i.test(val),
+      'Некорректная ссылка на фото'
+    )
+    .nullable()
+    .optional(),
+  city: z.string().trim().max(120).nullable().optional(),
   role: z.enum(['passenger', 'driver', 'both']).optional(),
   car_model: z.string().max(100).nullable().optional(),
   car_plate: z.string().max(20).nullable().optional(),

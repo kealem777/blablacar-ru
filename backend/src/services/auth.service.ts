@@ -128,6 +128,7 @@ export const authService = {
         phone: user.phone,
         full_name: user.full_name,
         avatar_url: user.avatar_url,
+        city: user.city ?? null,
         role: user.role,
         status: user.status,
         car_model: user.car_model,

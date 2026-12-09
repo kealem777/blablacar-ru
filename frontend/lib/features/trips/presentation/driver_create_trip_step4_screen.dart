@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:blablacar_ru/core/providers/app_providers.dart';
+import 'package:blablacar_ru/core/widgets/app_media.dart';
 import 'package:blablacar_ru/features/profile/presentation/driver_add_vehicle_screen.dart';
 import 'package:blablacar_ru/features/profile/presentation/driver_vehicles_screen.dart'
     as profile_vehicles;
@@ -53,10 +54,11 @@ class _DriverCreateTripStep4ScreenState
               id: v.id,
               makeAndModel: v.fullName,
               licensePlate: v.plateNumber,
-              color: '',
+              color: v.color ?? '',
               seatsCount: v.seatsCount,
               vehicleType: v.vehicleType,
               isDefault: false,
+              photoUrl: v.photoUrl,
             ),
           )
           .toList();
@@ -94,30 +96,47 @@ class _DriverCreateTripStep4ScreenState
         added.seatsCount > 8 ||
         added.vehicleType.toLowerCase().contains('автобус');
 
+    setState(() => _isLoading = true);
     try {
+      String? uploadedPhotoUrl = added.photoUrl;
+      if (added.photoBytes != null) {
+        uploadedPhotoUrl = await ref
+            .read(mediaRepositoryProvider)
+            .uploadImageBytes(added.photoBytes!, kind: 'vehicle_photo');
+      }
+      String? uploadedStsUrl = added.stsDocumentUrl;
+      if (added.stsBytes != null) {
+        uploadedStsUrl = await ref
+            .read(mediaRepositoryProvider)
+            .uploadImageBytes(added.stsBytes!, kind: 'sts_document');
+      }
+
       final created =
           await ref.read(profileExtrasRepositoryProvider).createVehicle(
                 brand: brand,
                 model: model,
                 vehicleType: isBus ? 'bus' : 'car',
                 plateNumber: added.plateNumber,
+                color: added.color,
                 seatsCount: added.seatsCount,
-                photoUrl:
-                    added.photoBytes != null ? 'local://vehicle_photo' : null,
-                stsDocumentUrl:
-                    added.stsBytes != null ? 'local://sts_document' : null,
+                photoUrl: uploadedPhotoUrl,
+                stsDocumentUrl: uploadedStsUrl,
               );
+      await ref.read(authControllerProvider.notifier).refreshProfile();
       if (!mounted) return;
       final item = DriverVehicleItem(
         id: created.id,
         makeAndModel: created.fullName,
         licensePlate: created.plateNumber,
-        color: '',
+        color: created.color ?? added.color,
         seatsCount: created.seatsCount,
         vehicleType: created.vehicleType,
         isDefault: true,
+        photoUrl: created.photoUrl ?? uploadedPhotoUrl,
+        photoBytes: added.photoBytes,
       );
       setState(() {
+        _isLoading = false;
         _cars.insert(0, item);
         _selectedCar = item;
         widget.draft.selectedVehicle = item;
@@ -126,9 +145,10 @@ class _DriverCreateTripStep4ScreenState
       });
     } catch (e) {
       if (!mounted) return;
+      setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Не удалось сохранить авто: $e'),
+          content: Text('Не удалось сохранить авто в БД: $e'),
           backgroundColor: const Color(0xFFEB4244),
         ),
       );
@@ -702,18 +722,17 @@ class _DriverCreateTripStep4ScreenState
         child: Row(
           children: [
             // Car preview thumbnail (42x42)
-            Container(
+            SizedBox(
               width: 42,
               height: 42,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F2F3),
+              child: AppVehiclePhoto(
+                height: 42,
                 borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(
-                Icons.directions_car_filled_rounded,
-                size: 26,
-                color: Color(0xFF1EB74D),
+                memoryBytes: car.photoBytes,
+                photoUrl: car.photoUrl,
+                modelName: car.makeAndModel,
+                colorLabel: car.color,
+                isBus: car.seatsCount > 8 || car.vehicleType == 'bus',
               ),
             ),
             const SizedBox(width: 13),
@@ -725,14 +744,17 @@ class _DriverCreateTripStep4ScreenState
                 children: [
                   Row(
                     children: [
-                      Text(
-                        car.makeAndModel,
-                        style: const TextStyle(
-                          color: Color(0xFF0C0C0C),
-                          fontSize: 13,
-                          fontFamily: 'Gilroy',
-                          fontWeight: FontWeight.w600,
-                          height: 1.38,
+                      Flexible(
+                        child: Text(
+                          car.makeAndModel,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF0C0C0C),
+                            fontSize: 13,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w600,
+                            height: 1.38,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -767,14 +789,19 @@ class _DriverCreateTripStep4ScreenState
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        '${car.seatsCount} места',
-                        style: const TextStyle(
-                          color: Color(0x7F0C0C0C),
-                          fontSize: 15,
-                          fontFamily: 'Gilroy',
-                          fontWeight: FontWeight.w400,
-                          height: 1.33,
+                      Flexible(
+                        child: Text(
+                          car.color.trim().isNotEmpty
+                              ? '${car.color.trim()} · ${car.seatsCount} места'
+                              : '${car.seatsCount} места',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0x7F0C0C0C),
+                            fontSize: 15,
+                            fontFamily: 'Gilroy',
+                            fontWeight: FontWeight.w400,
+                            height: 1.33,
+                          ),
                         ),
                       ),
                     ],

@@ -506,7 +506,7 @@ class _DriverCreateTripStep6ScreenState
 
     final carName = widget.draft.selectedVehicle != null
         ? '${widget.draft.selectedVehicle!.makeAndModel}, ${widget.draft.selectedVehicle!.licensePlate}'
-        : 'Toyota Camry, 7841HX-7';
+        : 'Не указан';
 
     final bookingTypeName = _bookingType == BookingApprovalType.standard
         ? 'Стандартное'
@@ -707,25 +707,16 @@ class _DriverCreateTripStep6ScreenState
                                       ),
 
                                       // Expanded list of stop prices
-                                      if (isStopsExpanded) ...[
-                                        const SizedBox(height: 12),
-                                        _buildStopPriceSubrow(
-                                          fromTo:
-                                              'Улица Солнечная, дом 1 - Улица Ленина, дом 5',
-                                          price: '150₽',
-                                        ),
-                                        const SizedBox(height: 8),
-                                        _buildStopPriceSubrow(
-                                          fromTo:
-                                              'Улица Ленина, дом 5 - Улица Пушкина, дом 10',
-                                          price: '150₽',
-                                        ),
-                                        const SizedBox(height: 8),
-                                        _buildStopPriceSubrow(
-                                          fromTo:
-                                              'Улица Пушкина, дом 10 - Улица Лунная, дом 2',
-                                          price: '150₽',
-                                        ),
+                                      if (isStopsExpanded &&
+                                          widget.draft.stopPrices.isNotEmpty) ...[
+                                        for (final entry
+                                            in widget.draft.stopPrices.entries) ...[
+                                          const SizedBox(height: 8),
+                                          _buildStopPriceSubrow(
+                                            fromTo: entry.key,
+                                            price: '${entry.value.round()} ₽',
+                                          ),
+                                        ],
                                       ],
                                     ],
                                   ),

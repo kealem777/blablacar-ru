@@ -5,6 +5,7 @@ export interface UserRecord {
   phone: string;
   full_name: string | null;
   avatar_url: string | null;
+  city: string | null;
   role: 'passenger' | 'driver' | 'both';
   status: 'active' | 'blocked' | 'pending_verification';
   car_model: string | null;
@@ -17,6 +18,14 @@ export interface UserRecord {
   last_active_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface LatestVehicleRow {
+  brand: string;
+  model: string;
+  plate_number: string;
+  color: string | null;
+  photo_url: string | null;
 }
 
 export const usersRepository = {
@@ -60,6 +69,7 @@ export const usersRepository = {
     fields: {
       full_name?: string | null;
       avatar_url?: string | null;
+      city?: string | null;
       role?: 'passenger' | 'driver' | 'both';
       car_model?: string | null;
       car_plate?: string | null;
@@ -145,6 +155,18 @@ export const usersRepository = {
       items: listRes.rows,
       total: Number(countRes.rows[0]?.total ?? 0),
     };
+  },
+
+  async findLatestVehicleByUserId(userId: string): Promise<LatestVehicleRow | null> {
+    const { rows } = await query<LatestVehicleRow>(
+      `SELECT brand, model, plate_number, color, photo_url
+       FROM vehicles
+       WHERE user_id = $1
+       ORDER BY created_at DESC
+       LIMIT 1`,
+      [userId]
+    );
+    return rows[0] ?? null;
   },
 
   async countCompletedTrips(userId: string): Promise<number> {

@@ -6,6 +6,7 @@ import '../models/booking_model.dart';
 import '../models/trip_model.dart';
 import '../models/user_model.dart';
 import '../network/api_client.dart';
+import '../network/media_repository.dart';
 import '../network/token_storage.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/orders/data/bookings_repository.dart';
@@ -52,6 +53,10 @@ final bookingsRepositoryProvider = Provider<BookingsRepository>((ref) {
 
 final profileExtrasRepositoryProvider = Provider<ProfileExtrasRepository>((ref) {
   return ProfileExtrasRepository(ref.watch(apiClientProvider));
+});
+
+final mediaRepositoryProvider = Provider<MediaRepository>((ref) {
+  return MediaRepository(ref.watch(apiClientProvider));
 });
 
 // ---------------------------------------------------------------------------
@@ -141,6 +146,7 @@ class AuthController extends Notifier<AuthState> {
       final res = await ref
           .read(authRepositoryProvider)
           .verifyCode(rawPhone: phone, code: code);
+      ref.read(localAvatarBytesProvider.notifier).setBytes(null);
       state = AuthState(
         user: res.user,
         isLoading: false,
@@ -156,6 +162,7 @@ class AuthController extends Notifier<AuthState> {
   Future<AppUser> updateProfile({
     String? fullName,
     String? role,
+    String? city,
     String? carModel,
     String? carPlate,
     String? carColor,
@@ -166,6 +173,7 @@ class AuthController extends Notifier<AuthState> {
       final updated = await ref.read(usersRepositoryProvider).updateMe(
             fullName: fullName,
             role: role,
+            city: city,
             carModel: carModel,
             carPlate: carPlate,
             carColor: carColor,
@@ -188,6 +196,7 @@ class AuthController extends Notifier<AuthState> {
 
   Future<void> logout() async {
     await ref.read(authRepositoryProvider).logout();
+    ref.read(localAvatarBytesProvider.notifier).setBytes(null);
     state = const AuthState(isRestored: true);
   }
 }
